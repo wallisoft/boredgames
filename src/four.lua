@@ -62,7 +62,7 @@ function F.play(s, m)
   return { b = b, turn = 3 - s.turn, last = line or { m.to }, won = line and s.turn or nil }
 end
 function F.over(s, moves)
-  if s.won then return { winner = s.won, why = "four in a row" } end
+  if s.won then return { winner = s.won, why = "four in a row", line = s.last } end
   moves = moves or F.moves(s)
   if #moves == 0 then return { winner = 0, why = "the board is full" } end
 end
@@ -89,6 +89,10 @@ function F.dark() return true end
 function F.aim(s, i)                                     -- a touch anywhere in a column means that column
   local _, c = rc(i)
   return land(s.b, c)
+end
+function F.note(s, m)                                    -- (for the list of moves: R4 is Red in column 4)
+  local _, c = rc(m.to)
+  return F.players[s.turn]:sub(1, 1) .. c
 end
 function F.say(s, m)
   local _, c = rc(m.to)

@@ -5,7 +5,7 @@ and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts ar
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.2"
+VERSION = "0.3"
 GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
@@ -56,6 +56,8 @@ parts += [
         Foreground="#E7E5E4", Content="One press: on", OnClick="Scan"),
     ctl("Button", "btnVoice", Canvas_Left=183, Canvas_Top=below + 118, Width=172, Height=44, FontSize=15, CornerRadius=10, Background="#292524",
         Foreground="#E7E5E4", Content="Say moves: on", OnClick="Voice"),
+    ctl("TextBlock", "lblLog", Canvas_Left=8, Canvas_Top=below + 166, Width=344, Height=36, FontSize=11, Foreground="#A8A29E",
+        TextWrapping="Wrap", Text=""),
     ctl("TextBlock", "lblFoot", Canvas_Left=10, Canvas_Top=614, Width=340, Height=18, FontSize=11, Foreground="#78716C",
         Text=f"BoredGames {VERSION}  ·  made with Visualised"),
     ctl("Timer", "tmr", Interval=100, IsEnabled="false", OnTick="Tick"),
@@ -66,6 +68,7 @@ parts += [
     script("Start", f"-- the games: each its rules, and nothing else\nGAMES = {{}}\n{games}\n\n{engine}\nBG.Open()"),
     script("Tile", """-- a tile touched: with one press on, any touch is the press; otherwise it is that tile
 local i = tonumber(((Vml("GetSetting", "event_control") or ""):match("^q(%d+)$")) or "")
+if BG.phase == "over" then return end                    -- (a finished board is for looking at: the bar starts the next game)
 if BG.scan then BG.Press() elseif i then BG.Touch(i) end"""),
     script("Press", "BG.Press()"),
     script("Tick", "BG.Tick()"),

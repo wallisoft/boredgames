@@ -108,6 +108,12 @@ function D.piece(s, i)
 end
 function D.dark(i) local r, c = rc(i) return (r + c) % 2 == 1 end
 
+-- A move, for the list of moves: W 6c-5d (rows 1 to 8 from the top, columns a to h), x where it takes.
+function D.note(s, m)
+  local function sq(i) local r, c = rc(i) return r .. string.char(96 + c) end
+  return D.players[s.turn]:sub(1, 1) .. sq(m.from) .. (#m.takes > 0 and "x" or "-") .. sq(m.to)
+end
+
 -- A move, in words to say aloud.
 function D.say(s, m, after)
   local who = D.players[s.turn]

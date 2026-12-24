@@ -64,6 +64,7 @@ function BG.Draw()
     if cands[i] and not own then bg = BG.phase == "piece" and C.can or C.to end
     if BG.from == i then bg = C.chosen end
     if lit[i] then bg = C.lit end
+    if BG.won and has(BG.won, i) then bg = C.chosen end     -- (the line that won it, left showing)
     local key = (mark or "") .. (whose or 0) .. bg
     if BG.shown[i] ~= key then
       BG.shown[i] = key
@@ -99,15 +100,20 @@ end
 
 function BG.Turn()
   local s = BG.state
-  keep("state." .. GAME.id, json.encode({ s = s }))
+  keep("state." .. GAME.id, json.encode({ s = s, hist = BG.hist }))
   BG.Layout()
   BG.moves = GAME.moves(s)
+  BG.won = nil
+  BG.Log()
   local over = GAME.over(s, BG.moves)
   if over then
+    -- The board stays as it ended, the winning line lit, until a new game is asked for on the bar or the New game
+    -- button (never by a touch on the board, and not in the first moments: a press meant as a move must not wipe it).
     BG.phase, BG.mine, BG.from, BG.cands, BG.step = "over", false, nil, {}, nil
+    BG.won, BG.overAt = over.line, os.time()
     BG.Draw()
     local text = over.text or ((over.winner or 0) == 0 and ("A draw: " .. over.why .. ".") or (GAME.players[over.winner] .. " wins: " .. over.why .. "."))
-    BG.Status(text .. "  New game?")
+    BG.Status(text .. "  Press here for a new game.")
     BG.Say(text)
     return
   end
@@ -126,15 +132,31 @@ end
 function BG.Play(m)
   local before = BG.state
   BG.state = GAME.play(before, m)
+  if GAME.note then BG.hist[#BG.hist + 1] = GAME.note(before, m, BG.state) end
   BG.Say(GAME.say and GAME.say(before, m, BG.state))
   BG.Turn()
 end
 
 function BG.New()
+  if BG.hist and #BG.hist > 0 then keep("last." .. GAME.id, table.concat(BG.hist, " ")) end   -- (the game just ended can still be read)
   BG.state = GAME.start({ size = tonumber(kept("size." .. GAME.id, "")), two = BG.mode == "friend" })
-  BG.shown = {}
+  BG.shown, BG.hist = {}, {}
   BG.Turn()
   BG.Say("New game of " .. GAME.name .. ".")
+end
+
+-- ---- the moves so far, under the buttons (a game that gives note()); before the first move, the last game's
+function BG.Log()
+  local text = ""
+  if GAME.note then
+    if #BG.hist > 0 then text = "Moves: " .. table.concat(BG.hist, " ")
+    else
+      local last = kept("last." .. GAME.id, "")
+      if last ~= "" then text = "Last game: " .. last end
+    end
+  end
+  if #text > 150 then text = "… " .. text:sub(-146) end
+  set("lblLog", "Text", text)
 end
 
 -- ---- choosing: a piece, then where it goes (or, in a game with no pieces to pick up, just where)
@@ -214,7 +236,10 @@ local function stepping(rowpick)
   BG.Clock()
 end
 function BG.Press()
-  if BG.phase == "over" then return BG.New() end
+  if BG.phase == "over" then
+    if os.time() - (BG.overAt or 0) >= 3 then BG.New() end
+    return
+  end
   if not BG.mine then return end
   local st = BG.step
   if not st then return stepping() end                   -- at rest: start stepping
@@ -330,14 +355,14 @@ function BG.Use(id)                                      -- this game: where it 
   keep("game", GAME.id)
   BG.COL = {}
   for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
-  BG.step, BG.think, BG.laid = nil, nil, nil
+  BG.step, BG.think, BG.laid, BG.hist, BG.won = nil, nil, nil, {}, nil
   BG.Labels()
   local saved = json.decode(kept("state." .. GAME.id, "")) or {}
   local s = saved.s
   local fits = type(s) == "table" and type(s.b) == "table"
   if fits then local c, r = 8, 8 if GAME.size then c, r = GAME.size(s) end fits = #s.b == c * r end
   if fits then
-    BG.state, BG.shown = s, {}
+    BG.state, BG.shown, BG.hist = s, {}, type(saved.hist) == "table" and saved.hist or {}
     BG.Turn()
   else
     BG.New()
