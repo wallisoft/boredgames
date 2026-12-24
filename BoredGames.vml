@@ -1,10 +1,10 @@
 # BoredGames: board games played with one press, a touch, or a key. This file is written by tools/make.py from
 # src/engine.lua (the board, the choosing, the tablet's own play) and a file of rules for each game (src/draughts.lua,
-# four.lua, pairs.lua): change those, not this.
+# four.lua, chess.lua and the rest): change those, not this.
 
 @Window BoredGames
 Title=BoredGames
-Version=0.3.7
+Version=0.4.0
 Icon=boredgames.png
 Width=360
 Height=640
@@ -976,7 +976,7 @@ Width=228
 Height=18
 FontSize=11
 Foreground=#78716C
-Text=BoredGames 0.3.7  ·  made with Visualised
+Text=BoredGames 0.4.0  ·  made with Visualised
 
 @Timer tmr
 Parent=c
@@ -1308,6 +1308,607 @@ end
 return P
 
 end)()
+GAMES[#GAMES + 1] = (function()
+-- Reversi, as a game file: a counter goes where it traps one or more of the other colour in a line (across, down or
+-- slanting) between itself and another of its own, and every counter trapped is turned over. A player who cannot go
+-- misses that turn; when neither can, whoever has more counters wins. Black goes first. A move is { to = the square }.
+local V = { id = "reversi", name = "Reversi", players = { "Black", "White" }, level = 3, scale = 0.75,
+            words = { to = "a square" },
+            look = { dark = "#15803D", light = "#15803D", to = "#22A355", edge = "#BBF7D0", last = "#14532D", marks = { "#1C1917", "#FAFAF9" } } }
+local ALL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }
+local CORNERS = { 1, 8, 57, 64 }
+local NEXT_TO = { [1] = { 2, 9, 10 }, [8] = { 7, 15, 16 }, [57] = { 49, 50, 58 }, [64] = { 55, 56, 63 } }
+local function rc(i) return math.floor((i - 1) / 8) + 1, (i - 1) % 8 + 1 end
+local function at(r, c) return (r >= 1 and r <= 8 and c >= 1 and c <= 8) and ((r - 1) * 8 + c) or nil end
+
+function V.start()
+  local b = {}
+  for i = 1, 64 do b[i] = 0 end
+  b[28], b[37], b[29], b[36] = 2, 2, 1, 1
+  return { b = b, turn = 1 }
+end
+local function turned(b, i, me)                          -- the counters a counter put here would turn over
+  local out = {}
+  if b[i] ~= 0 then return out end
+  local r, c = rc(i)
+  for _, d in ipairs(ALL) do
+    local run, k = {}, 1
+    while true do
+      local j = at(r + d[1] * k, c + d[2] * k)
+      if not j or b[j] == 0 then break end
+      if b[j] == me then for _, t in ipairs(run) do out[#out + 1] = t end break end
+      run[#run + 1] = j
+      k = k + 1
+    end
+  end
+  return out
+end
+local function places(b, me)
+  local out = {}
+  for i = 1, 64 do
+    if b[i] == 0 then
+      local t = turned(b, i, me)
+      if #t > 0 then out[#out + 1] = { to = i, turns = t } end
+    end
+  end
+  return out
+end
+function V.moves(s)
+  if s.done then return {} end
+  return places(s.b, s.turn)
+end
+function V.play(s, m)
+  local b, me = {}, s.turn
+  for i = 1, 64 do b[i] = s.b[i] end
+  local t = m.turns or turned(b, m.to, me)
+  b[m.to] = me
+  local last = { m.to }
+  for _, j in ipairs(t) do b[j] = me; last[#last + 1] = j end
+  local out = { b = b, turn = 3 - me, last = last }
+  if #places(b, 3 - me) == 0 then                          -- the other cannot go: the same player again, or it is over
+    if #places(b, me) > 0 then out.turn, out.missed = me, true else out.done = true end
+  end
+  return out
+end
+local function count(b)
+  local n = { 0, 0 }
+  for i = 1, 64 do if b[i] ~= 0 then n[b[i]] = n[b[i]] + 1 end end
+  return n[1], n[2]
+end
+function V.over(s, moves)
+  moves = moves or V.moves(s)
+  if #moves > 0 then return nil end
+  local a, b = count(s.b)
+  if a == b then return { winner = 0, why = a .. " each" } end
+  return { winner = a > b and 1 or 2, why = math.max(a, b) .. " counters to " .. math.min(a, b) }
+end
+-- How good the board is for a player: corners above all (they can never be turned back), not the squares beside an
+-- empty corner, and having more places to go than the other side; counters themselves only a little, until the end.
+function V.score(s, me)
+  local b, them, v = s.b, 3 - me, 0
+  for _, c in ipairs(CORNERS) do
+    if b[c] == me then v = v + 30 elseif b[c] == them then v = v - 30
+    else for _, j in ipairs(NEXT_TO[c]) do if b[j] == me then v = v - 8 elseif b[j] == them then v = v + 8 end end end
+  end
+  v = v + 3 * (#places(b, me) - #places(b, them))
+  local a, c = count(b)
+  local mine, theirs = me == 1 and a or c, me == 1 and c or a
+  return v + (mine - theirs) * ((a + c) > 52 and 4 or 1)
+end
+function V.piece(s, i)
+  local p = s.b[i]
+  if p == 0 then return nil end
+  return "●", p
+end
+function V.dark() return true end
+function V.note(s, m)                                    -- (for the list of moves: Bd3 is Black on column d, row 3)
+  local r, c = rc(m.to)
+  return V.players[s.turn]:sub(1, 1) .. string.char(96 + c) .. r
+end
+function V.say(s, m, after)
+  local n = #after.last - 1
+  local text = V.players[s.turn] .. " turns over " .. n .. (n == 1 and " counter" or " counters")
+  if after.missed then text = text .. ". " .. V.players[3 - s.turn] .. " cannot go" end
+  return text
+end
+return V
+
+end)()
+GAMES[#GAMES + 1] = (function()
+-- Noughts and Crosses, as a game file: three by three, crosses first, three in a line wins. A move is { to = the square }.
+-- The tablet looks three moves ahead: it takes a win and stops one, and can still be caught out.
+local N = { id = "noughts", name = "Noughts and Crosses", players = { "Crosses", "Noughts" }, level = 3, tint = true, scale = 0.7,
+            words = { to = "a square" },
+            look = { dark = "#292524", light = "#292524", to = "#44403C", last = "#292524", marks = { "#38BDF8", "#F472B6" } } }
+local LINES = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 }, { 1, 4, 7 }, { 2, 5, 8 }, { 3, 6, 9 }, { 1, 5, 9 }, { 3, 5, 7 } }
+local WHERE = { "top left", "top middle", "top right", "middle left", "the middle", "middle right", "bottom left", "bottom middle", "bottom right" }
+
+function N.size() return 3, 3 end
+function N.start()
+  return { b = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, turn = 1 }
+end
+local function line(b)                                   -- the line of three that has been made, if any
+  for _, l in ipairs(LINES) do
+    if b[l[1]] ~= 0 and b[l[1]] == b[l[2]] and b[l[2]] == b[l[3]] then return l end
+  end
+end
+function N.moves(s)
+  local out = {}
+  if s.won then return out end
+  for _, i in ipairs({ 5, 1, 3, 7, 9, 2, 4, 6, 8 }) do if s.b[i] == 0 then out[#out + 1] = { to = i } end end
+  return out
+end
+function N.play(s, m)
+  local b = {}
+  for i = 1, 9 do b[i] = s.b[i] end
+  b[m.to] = s.turn
+  local l = line(b)
+  return { b = b, turn = 3 - s.turn, last = l or { m.to }, won = l and s.turn or nil }
+end
+function N.over(s, moves)
+  if s.won then return { winner = s.won, why = "three in a line", line = s.last } end
+  moves = moves or N.moves(s)
+  if #moves == 0 then return { winner = 0, why = "the board is full" } end
+end
+function N.score(s, me)                                  -- lines only one side is in, worth more with two in them
+  local v = 0
+  for _, l in ipairs(LINES) do
+    local mine, theirs = 0, 0
+    for k = 1, 3 do
+      local p = s.b[l[k]]
+      if p == me then mine = mine + 1 elseif p ~= 0 then theirs = theirs + 1 end
+    end
+    if theirs == 0 and mine > 0 then v = v + (mine == 2 and 6 or 1) elseif mine == 0 and theirs > 0 then v = v - (theirs == 2 and 6 or 1) end
+  end
+  return v
+end
+function N.piece(s, i)
+  local p = s.b[i]
+  if p == 0 then return nil end
+  return p == 1 and "X" or "O", p
+end
+function N.dark() return true end
+function N.note(s, m) return (s.turn == 1 and "X" or "O") .. m.to end
+function N.say(s, m) return N.players[s.turn] .. ", " .. WHERE[m.to] end
+return N
+
+end)()
+GAMES[#GAMES + 1] = (function()
+-- Chess, as a game file. Squares are numbered 1 to 64, left to right and top to bottom; White starts at the bottom
+-- and moves up the board. All the rules are here: check, castling, taking in passing, and a pawn that reaches the far
+-- row becomes a queen (always a queen: one thing fewer to choose). A draw by stalemate, by fifty moves with nothing
+-- taken and no pawn moved, or when neither side has enough left to win. A move is { from, to }.
+local C = { id = "chess", name = "Chess", players = { "White", "Black" }, level = 2, scale = 0.72,
+            -- (a board of middling blues, so that white pieces and black both stand out on either square)
+            look = { light = "#7F9CAD", dark = "#4F6B7A", last = "#9A8F3C", marks = { "#FFFFFF", "#0C0A09" } } }
+
+-- A piece is 1 to 6 (White's pawn, knight, bishop, rook, queen, king) or 7 to 12 (Black's, the same order).
+local PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING = 1, 2, 3, 4, 5, 6
+local NAMES = { "pawn", "knight", "bishop", "rook", "queen", "king" }
+local LETTER = { "", "N", "B", "R", "Q", "K" }
+-- (the solid shapes for both sides, coloured by whose they are; the pawn is marked "as text", or a phone draws a picture)
+local GLYPH = { "\226\153\159\239\184\142", "\226\153\158", "\226\153\157", "\226\153\156", "\226\153\155", "\226\153\154" }
+local VALUE = { 100, 320, 330, 500, 900, 0 }
+local function owner(p) return p == 0 and 0 or (p <= 6 and 1 or 2) end
+local function kind(p) return (p - 1) % 6 + 1 end
+local function rc(i) return math.floor((i - 1) / 8) + 1, (i - 1) % 8 + 1 end
+local function at(r, c) return (r >= 1 and r <= 8 and c >= 1 and c <= 8) and ((r - 1) * 8 + c) or nil end
+local STRAIGHT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+local SLANT = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }
+local ALL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }
+local JUMPS = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } }
+
+function C.start()
+  local back, b = { ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK }, {}
+  for i = 1, 64 do b[i] = 0 end
+  for c = 1, 8 do b[c], b[8 + c], b[48 + c], b[56 + c] = back[c] + 6, PAWN + 6, PAWN, back[c] end
+  -- cr: who may still castle, and which way (K Q White's, k q Black's). ep: the square a pawn has just skipped, or 0.
+  -- half: moves since anything was taken or a pawn moved.
+  return { b = b, turn = 1, cr = "KQkq", ep = 0, half = 0 }
+end
+
+-- Whether a square is attacked by a player.
+local function attacked(b, i, by)
+  local r, c = rc(i)
+  local pr = by == 1 and r + 1 or r - 1                    -- (a pawn takes one row ahead of itself, to either side)
+  for dc = -1, 1, 2 do
+    local j = at(pr, c + dc)
+    if j and b[j] == (by == 1 and PAWN or PAWN + 6) then return true end
+  end
+  for _, d in ipairs(JUMPS) do
+    local j = at(r + d[1], c + d[2])
+    if j and b[j] == (by == 1 and KNIGHT or KNIGHT + 6) then return true end
+  end
+  for n, d in ipairs(ALL) do
+    local k = 1
+    while true do
+      local j = at(r + d[1] * k, c + d[2] * k)
+      if not j then break end
+      local p = b[j]
+      if p ~= 0 then
+        if owner(p) == by then
+          local t = kind(p)
+          if t == QUEEN or (t == KING and k == 1) or (t == ROOK and n <= 4) or (t == BISHOP and n > 4) then return true end
+        end
+        break
+      end
+      k = k + 1
+    end
+  end
+  return false
+end
+local function king(b, who)
+  local k = who == 1 and KING or KING + 6
+  for i = 1, 64 do if b[i] == k then return i end end
+end
+function C.check(s, who) local k = king(s.b, who) return k ~= nil and attacked(s.b, k, 3 - who) end
+
+-- Every move the pieces could make, before asking whether it leaves the mover's own king in check.
+local function reach(s)
+  local b, me, out = s.b, s.turn, {}
+  local function add(from, to, extra)
+    local m = extra or {}
+    m.from, m.to, m.cap = from, to, (b[to] ~= 0 or m.ep ~= nil) or nil
+    out[#out + 1] = m
+  end
+  for i = 1, 64 do
+    local p = b[i]
+    if owner(p) == me then
+      local t, r, c = kind(p), rc(i)
+      if t == PAWN then
+        local d, home = me == 1 and -1 or 1, me == 1 and 7 or 2
+        local one = at(r + d, c)
+        if one and b[one] == 0 then
+          add(i, one)
+          local two = at(r + 2 * d, c)
+          if r == home and b[two] == 0 then add(i, two, { two = one }) end
+        end
+        for dc = -1, 1, 2 do
+          local j = at(r + d, c + dc)
+          if j and b[j] ~= 0 and owner(b[j]) ~= me then add(i, j)
+          elseif j and j == s.ep then add(i, j, { ep = at(r, c + dc) }) end
+        end
+      elseif t == KNIGHT or t == KING then
+        for _, w in ipairs(t == KNIGHT and JUMPS or ALL) do
+          local j = at(r + w[1], c + w[2])
+          if j and owner(b[j]) ~= me then add(i, j) end
+        end
+      else
+        for n, w in ipairs(ALL) do
+          if t == QUEEN or (t == ROOK and n <= 4) or (t == BISHOP and n > 4) then
+            local k = 1
+            while true do
+              local j = at(r + w[1] * k, c + w[2] * k)
+              if not j or owner(b[j]) == me then break end
+              add(i, j)
+              if b[j] ~= 0 then break end
+              k = k + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  -- Castling: neither the king nor that rook has moved, nothing stands between them, and the king is not in check,
+  -- does not pass through it, and does not land in it.
+  local k0, rook, them = me == 1 and 61 or 5, me == 1 and ROOK or ROOK + 6, 3 - me
+  if b[k0] == (me == 1 and KING or KING + 6) then
+    if s.cr:find(me == 1 and "K" or "k", 1, true) and b[k0 + 3] == rook and b[k0 + 1] == 0 and b[k0 + 2] == 0
+       and not attacked(b, k0, them) and not attacked(b, k0 + 1, them) and not attacked(b, k0 + 2, them) then
+      add(k0, k0 + 2, { rook = { k0 + 3, k0 + 1 } })
+    end
+    if s.cr:find(me == 1 and "Q" or "q", 1, true) and b[k0 - 4] == rook and b[k0 - 1] == 0 and b[k0 - 2] == 0 and b[k0 - 3] == 0
+       and not attacked(b, k0, them) and not attacked(b, k0 - 1, them) and not attacked(b, k0 - 2, them) then
+      add(k0, k0 - 2, { rook = { k0 - 4, k0 - 1 } })
+    end
+  end
+  return out
+end
+
+local LOSES = { [61] = "[KQ]", [57] = "Q", [64] = "K", [5] = "[kq]", [1] = "q", [8] = "k" }   -- (leave or land here: that castling is gone)
+function C.play(s, m)
+  local b = {}
+  for i = 1, 64 do b[i] = s.b[i] end
+  local p = b[m.from]
+  local quiet = b[m.to] == 0 and kind(p) ~= PAWN
+  b[m.from] = 0
+  if m.ep then b[m.ep] = 0 end
+  if m.rook then b[m.rook[2]], b[m.rook[1]] = b[m.rook[1]], 0 end
+  local r = rc(m.to)
+  if kind(p) == PAWN and (r == 1 or r == 8) then p = p + 4 end          -- (a pawn on the far row: a queen)
+  b[m.to] = p
+  local cr = s.cr
+  if LOSES[m.from] then cr = cr:gsub(LOSES[m.from], "") end
+  if LOSES[m.to] then cr = cr:gsub(LOSES[m.to], "") end
+  return { b = b, turn = 3 - s.turn, cr = cr, ep = m.two or 0, half = quiet and s.half + 1 or 0, last = { m.from, m.to } }
+end
+
+function C.moves(s)
+  local out, me = {}, s.turn
+  for _, m in ipairs(reach(s)) do
+    local t = C.play(s, m)
+    local k = king(t.b, me)
+    if k and not attacked(t.b, k, 3 - me) then out[#out + 1] = m end
+  end
+  return out
+end
+
+function C.over(s, moves)
+  moves = moves or C.moves(s)
+  if #moves == 0 then
+    if C.check(s, s.turn) then return { winner = 3 - s.turn, why = "checkmate" } end
+    return { winner = 0, why = "stalemate (no move left, and not in check)" }
+  end
+  if s.half >= 100 then return { winner = 0, why = "fifty moves with nothing taken and no pawn moved" } end
+  local small, big = 0, 0                                  -- (kings alone, or one knight or bishop between them: nobody can win)
+  for i = 1, 64 do
+    local p = s.b[i]
+    if p ~= 0 then
+      local t = kind(p)
+      if t == KNIGHT or t == BISHOP then small = small + 1 elseif t ~= KING then big = big + 1 end
+    end
+  end
+  if big == 0 and small <= 1 then return { winner = 0, why = "not enough pieces left to win" } end
+end
+
+-- How good the board is for a player: what each side has, with a little for pawns getting on, for knights and
+-- bishops near the middle, and for a king staying at home while there are queens about.
+function C.score(s, me)
+  local b, v, queens = s.b, 0, false
+  for i = 1, 64 do if kind(b[i] == 0 and 1 or b[i]) == QUEEN then queens = true end end
+  for i = 1, 64 do
+    local p = b[i]
+    if p ~= 0 then
+      local t, who, r, c = kind(p), owner(p), rc(i)
+      local on = who == 1 and (8 - r) or (r - 1)           -- (rows from its own back row)
+      local mid = 3 - math.floor(math.max(math.abs(r - 4.5), math.abs(c - 4.5)))
+      local w = VALUE[t]
+      if t == PAWN then w = w + on * 4 + mid * 3
+      elseif t == KNIGHT or t == BISHOP then w = w + mid * 6 + (on > 0 and 8 or 0)
+      elseif t == KING and queens then w = w - on * 12 end
+      v = v + (who == me and w or -w)
+    end
+  end
+  return v
+end
+
+function C.piece(s, i)
+  local p = s.b[i]
+  if p == 0 then return nil end
+  return GLYPH[kind(p)], owner(p)
+end
+function C.dark(i) local r, c = rc(i) return (r + c) % 2 == 1 end
+
+local function sq(i) local r, c = rc(i) return string.char(96 + c) .. (9 - r) end     -- (e4: as chess is written)
+-- A move, for the list of moves: Ng1-f3, e4xd5, O-O.
+function C.note(s, m)
+  if m.rook then return m.to > m.from and "O-O" or "O-O-O" end
+  return LETTER[kind(s.b[m.from])] .. sq(m.from) .. (m.cap and "x" or "-") .. sq(m.to)
+end
+-- A move, in words to say aloud.
+function C.say(s, m, after)
+  local who, p = C.players[s.turn], s.b[m.from]
+  local text
+  if m.rook then text = who .. " castles"
+  elseif m.cap then text = who .. ": " .. NAMES[kind(p)] .. " takes " .. NAMES[m.ep and PAWN or kind(s.b[m.to])]
+  else text = who .. ": " .. NAMES[kind(p)] .. " to " .. sq(m.to) end
+  if kind(p) == PAWN and kind(after.b[m.to]) == QUEEN then text = text .. ", and becomes a queen" end
+  if C.check(after, after.turn) then text = text .. ". Check" end
+  return text
+end
+return C
+
+end)()
+GAMES[#GAMES + 1] = (function()
+-- Battleships, as a game file: five ships are hidden on the board (one of four squares, two of three, two of two),
+-- and each move fires at a square: a hit or a miss. One player counts the shots it takes to sink them all; two take
+-- turns at the same sea, a hit earns another go, and whoever has more hits wins. A move is { to = the square }.
+local B = { id = "battleships", name = "Battleships", players = { "First player", "Second player" }, alone = true,
+            words = { to = "a square to fire at" },
+            look = { dark = "#1E40AF", light = "#1E40AF", to = "#2450C8", marks = { "#F8FAFC", "#F8FAFC" } } }
+local FLEET = { 4, 3, 3, 2, 2 }
+B.fleet = FLEET
+local MISS, HIT, SUNK = "#475569", "#DC2626", "#7F1D1D"
+
+function B.start(opt)
+  local b, shot, down = {}, {}, {}
+  for i = 1, 64 do b[i], shot[i] = 0, 0 end
+  for k, len in ipairs(FLEET) do
+    down[k] = 0
+    while true do                                          -- anywhere it fits, across or down, on clear water
+      local across = math.random(2) == 1
+      local r, c = math.random(across and 8 or 9 - len), math.random(across and 9 - len or 8)
+      local where, clear = {}, true
+      for n = 0, len - 1 do
+        local i = (r - 1 + (across and 0 or n)) * 8 + c + (across and n or 0)
+        where[#where + 1] = i
+        if b[i] ~= 0 then clear = false end
+      end
+      if clear then for _, i in ipairs(where) do b[i] = k end break end
+    end
+  end
+  -- b: which ship is on each square (0: water). shot: 1 where fired at. down: 1 for each ship sunk.
+  return { b = b, shot = shot, down = down, turn = 1, shots = 0, score = { 0, 0 }, two = opt and opt.two or false }
+end
+local function afloat(s)                                 -- squares of ship not yet hit
+  local n = 0
+  for i = 1, 64 do if s.b[i] ~= 0 and s.shot[i] == 0 then n = n + 1 end end
+  return n
+end
+function B.moves(s)
+  local out = {}
+  if afloat(s) == 0 then return out end
+  for i = 1, 64 do if s.shot[i] == 0 then out[#out + 1] = { to = i } end end
+  return out
+end
+function B.play(s, m)
+  local t = { b = s.b, shot = {}, down = {}, turn = s.turn, shots = s.shots + 1, score = { s.score[1], s.score[2] }, two = s.two, last = { m.to } }
+  for i = 1, 64 do t.shot[i] = s.shot[i] end
+  for k = 1, #FLEET do t.down[k] = s.down[k] end
+  t.shot[m.to] = 1
+  local k = s.b[m.to]
+  if k == 0 then
+    if t.two then t.turn = 3 - t.turn end
+    return t
+  end
+  t.hit = true
+  t.score[t.turn] = t.score[t.turn] + 1
+  local left = 0
+  for i = 1, 64 do if t.b[i] == k and t.shot[i] == 0 then left = left + 1 end end
+  if left == 0 then t.down[k], t.sunk = 1, FLEET[k] end
+  return t
+end
+function B.over(s)
+  if afloat(s) > 0 then return nil end
+  if not s.two then return { winner = 1, text = "Every ship sunk, in " .. s.shots .. " shots." } end
+  local a, b = s.score[1], s.score[2]
+  if a == b then return { winner = 0, why = a .. " hits each" } end
+  return { winner = a > b and 1 or 2, why = math.max(a, b) .. " hits to " .. math.min(a, b) }
+end
+function B.piece(s, i)
+  if s.shot[i] == 0 then return nil end
+  return s.b[i] == 0 and "•" or "X", 1                     -- (a mark as well as a colour: not everyone tells red from grey)
+end
+function B.tile(s, i)
+  if s.shot[i] == 0 then return nil end
+  if s.b[i] == 0 then return MISS end
+  return s.down[s.b[i]] == 1 and SUNK or HIT
+end
+function B.dark() return true end
+function B.say(s, m, after)
+  if not after.hit then return "Miss" end
+  return after.sunk and ("Hit, and a ship of " .. after.sunk .. " is sunk!") or "Hit!"
+end
+return B
+
+end)()
+GAMES[#GAMES + 1] = (function()
+-- Solitaire (the peg game), as a game file: thirty-two pegs on a cross-shaped board with the middle hole empty. A peg
+-- jumps over the one next to it (across or down) into an empty hole, and the one jumped over is taken off. The aim is
+-- to leave one peg; best of all, in the middle. For one player. A move is { from, to, over = the peg jumped }.
+local S = { id = "solitaire", name = "Solitaire", players = { "You", "You" }, alone = true, solo = true, scale = 0.75,
+            words = { piece = "a peg", to = "where it jumps to" },
+            look = { dark = "#44403C", light = "#44403C", last = "#44403C", marks = { "#99F6E4", "#99F6E4" } } }
+local N, OFF = 7, "#1C1917"                                -- (the corners of the square are not part of the board: painted out)
+local function rc(i) return math.floor((i - 1) / N) + 1, (i - 1) % N + 1 end
+local function at(r, c) return (r >= 1 and r <= N and c >= 1 and c <= N) and ((r - 1) * N + c) or nil end
+
+function S.size() return N, N end
+function S.start()
+  local b = {}
+  for i = 1, N * N do
+    local r, c = rc(i)
+    b[i] = ((r >= 3 and r <= 5) or (c >= 3 and c <= 5)) and 1 or -1      -- -1 no hole, 0 an empty hole, 1 a peg
+  end
+  b[25] = 0
+  return { b = b, turn = 1 }
+end
+function S.moves(s)
+  local b, out = s.b, {}
+  for i = 1, N * N do
+    if b[i] == 1 then
+      local r, c = rc(i)
+      for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+        local over, to = at(r + d[1], c + d[2]), at(r + 2 * d[1], c + 2 * d[2])
+        if to and b[over] == 1 and b[to] == 0 then out[#out + 1] = { from = i, to = to, over = over } end
+      end
+    end
+  end
+  return out
+end
+function S.left(s)
+  local n = 0
+  for i = 1, N * N do if s.b[i] == 1 then n = n + 1 end end
+  return n
+end
+function S.play(s, m)
+  local b = {}
+  for i = 1, N * N do b[i] = s.b[i] end
+  b[m.from], b[m.over], b[m.to] = 0, 0, 1
+  return { b = b, turn = 1 }
+end
+function S.over(s, moves)
+  moves = moves or S.moves(s)
+  if #moves > 0 then return nil end
+  local n = S.left(s)
+  if n > 1 then return { winner = 1, text = "No more jumps: " .. n .. " pegs left." } end
+  return { winner = 1, text = s.b[25] == 1 and "Solved, with the last peg in the middle!" or "Solved: one peg left." }
+end
+function S.piece(s, i)
+  if s.b[i] == 1 then return "●", 1 end
+end
+function S.tile(s, i)
+  if s.b[i] == -1 then return OFF end
+end
+function S.dark() return true end
+function S.say(s, m, after) return S.left(after) .. " left" end
+return S
+
+end)()
+GAMES[#GAMES + 1] = (function()
+-- The sliding puzzle, as a game file: numbered tiles in a square with one gap; a tile next to the gap slides into it,
+-- and the aim is to put them in order, the gap last. Three by three (eight tiles), four by four (the "fifteen puzzle")
+-- or five by five. For one player. A move is { to = the tile to slide }. It is mixed up by sliding, so it can always
+-- be done.
+local L = { id = "slide", name = "Sliding Puzzle", players = { "You", "You" }, alone = true, solo = true, sizes = { 3, 4, 5 }, scale = 0.45,
+            words = { to = "a tile to slide" },
+            look = { dark = "#D6D3D1", light = "#D6D3D1", to = "#5EEAD4", last = "#D6D3D1", marks = { "#1C1917", "#1C1917" } } }
+local GAP = "#1C1917"
+
+local function gap(s) for i = 1, #s.b do if s.b[i] == 0 then return i end end end
+local function beside(n, g)                              -- the tiles that touch the gap
+  local out, r, c = {}, math.floor((g - 1) / n) + 1, (g - 1) % n + 1
+  if r > 1 then out[#out + 1] = g - n end
+  if c > 1 then out[#out + 1] = g - 1 end
+  if c < n then out[#out + 1] = g + 1 end
+  if r < n then out[#out + 1] = g + n end
+  return out
+end
+local function solved(s)
+  for i = 1, #s.b - 1 do if s.b[i] ~= i then return false end end
+  return true
+end
+function L.size(s) return s.n, s.n end
+function L.start(opt)
+  local n = (opt and opt.size) or 4
+  local s = { b = {}, n = n, turn = 1, count = 0 }
+  for i = 1, n * n do s.b[i] = i % (n * n) end
+  local g, came = n * n, 0
+  for k = 1, 40 * n * n do                                 -- mixed by sliding at random, never straight back
+    local near, pick = beside(n, g), nil
+    repeat pick = near[math.random(#near)] until pick ~= came
+    s.b[g], s.b[pick], came, g = s.b[pick], 0, g, pick
+  end
+  if solved(s) then local t = beside(n, g)[1]; s.b[g], s.b[t] = s.b[t], 0 end
+  return s
+end
+function L.moves(s)
+  local out = {}
+  if solved(s) then return out end
+  for _, i in ipairs(beside(s.n, gap(s))) do out[#out + 1] = { to = i } end
+  return out
+end
+function L.play(s, m)
+  local t = { b = {}, n = s.n, turn = 1, count = s.count + 1 }
+  for i = 1, #s.b do t.b[i] = s.b[i] end
+  local g = gap(s)
+  t.b[g], t.b[m.to] = s.b[m.to], 0
+  return t
+end
+function L.over(s)
+  if solved(s) then return { winner = 1, text = "Solved, in " .. s.count .. (s.count == 1 and " move." or " moves.") } end
+end
+function L.piece(s, i)
+  if s.b[i] ~= 0 then return string.format("%d", s.b[i]), 1 end
+end
+function L.tile(s, i)
+  if s.b[i] == 0 then return GAP end
+end
+function L.dark() return true end
+function L.say(s, m) return string.format("%d", s.b[m.to]) end
+return L
+
+end)()
 
 -- BoredGames: the engine. Up to sixty-four tiles, laid out as whatever grid the game asks for, and played on by
 -- whichever game file is loaded (GAME: start, moves, play, over, and how to draw and say things). The engine draws the
@@ -1318,7 +1919,8 @@ end)()
 -- A move is { to = tile } (drop a counter, turn a card) or { from = tile, to = tile } (move a piece: the piece is
 -- chosen first, then where it goes). A game may also give: size(s) -> columns, rows; look = colours; tile(s, i) -> a
 -- tile's own colour; aim(s, i) -> the move a touch on tile i means; score(s, me) for the tablet's play, and level (how
--- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); sizes = { ... } to choose from.
+-- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); solo = true (one player only:
+-- the button that chooses who to play is put away); sizes = { ... } to choose from.
 BG = BG or {}
 local json = require("dkjson")
 local function set(n, p, v) Vml("SetProperty", n, p, v) end
@@ -1666,8 +2268,10 @@ end
 -- ---- the buttons, and which game
 function BG.Labels()
   set("btnGame", "Content", GAME.name .. "   ›")
+  set("btnGame", "FontSize", #GAME.name > 16 and "17" or "20")     -- (a long name, a little smaller: it has to fit)
   if GAME.alone then set("btnMode", "Content", BG.mode == "tablet" and "Players: one" or "Players: two")
   else set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here") end
+  set("btnMode", "IsVisible", GAME.solo and "false" or "true")
   set("btnScan", "Content", BG.scan and "One press: on" or "One press: off")
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
   set("btnLog", "Content", BG.showlog and "List moves: on" or "List moves: off")

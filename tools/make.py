@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Write BoredGames.vml from its parts: the sixty-four tiles (drawn here, not by hand), the engine (src/engine.lua)
-and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts are plain Lua files so that the rules can be tested on their own
+and the games (a file of rules each in src/: GAMES below). The parts are plain Lua files so that the rules can be tested on their own
 (tests/rules.lua). Run it after changing either:   python3 tools/make.py"""
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.3.7"
-GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
+VERSION = "0.4.0"
+GAMES = ["draughts", "four", "pairs", "reversi", "noughts", "chess", "battleships", "solitaire", "slide"]
+# (src/<name>.lua each: the first is the one a new tablet opens on)
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
 
@@ -20,7 +21,7 @@ def script(name, body):
 
 parts = [f"""# BoredGames: board games played with one press, a touch, or a key. This file is written by tools/make.py from
 # src/engine.lua (the board, the choosing, the tablet's own play) and a file of rules for each game (src/draughts.lua,
-# four.lua, pairs.lua): change those, not this.
+# four.lua, chess.lua and the rest): change those, not this.
 
 @Window BoredGames
 Title=BoredGames

@@ -7,7 +7,8 @@
 -- A move is { to = tile } (drop a counter, turn a card) or { from = tile, to = tile } (move a piece: the piece is
 -- chosen first, then where it goes). A game may also give: size(s) -> columns, rows; look = colours; tile(s, i) -> a
 -- tile's own colour; aim(s, i) -> the move a touch on tile i means; score(s, me) for the tablet's play, and level (how
--- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); sizes = { ... } to choose from.
+-- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); solo = true (one player only:
+-- the button that chooses who to play is put away); sizes = { ... } to choose from.
 BG = BG or {}
 local json = require("dkjson")
 local function set(n, p, v) Vml("SetProperty", n, p, v) end
@@ -355,8 +356,10 @@ end
 -- ---- the buttons, and which game
 function BG.Labels()
   set("btnGame", "Content", GAME.name .. "   ›")
+  set("btnGame", "FontSize", #GAME.name > 16 and "17" or "20")     -- (a long name, a little smaller: it has to fit)
   if GAME.alone then set("btnMode", "Content", BG.mode == "tablet" and "Players: one" or "Players: two")
   else set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here") end
+  set("btnMode", "IsVisible", GAME.solo and "false" or "true")
   set("btnScan", "Content", BG.scan and "One press: on" or "One press: off")
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
   set("btnLog", "Content", BG.showlog and "List moves: on" or "List moves: off")
