@@ -5,7 +5,7 @@ and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts ar
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
@@ -58,7 +58,9 @@ parts += [
         Foreground="#E7E5E4", Content="Say moves: on", OnClick="Voice"),
     ctl("TextBlock", "lblLog", Canvas_Left=8, Canvas_Top=below + 166, Width=344, Height=36, FontSize=11, Foreground="#A8A29E",
         TextWrapping="Wrap", Text=""),
-    ctl("TextBlock", "lblFoot", Canvas_Left=10, Canvas_Top=614, Width=340, Height=18, FontSize=11, Foreground="#78716C",
+    ctl("Button", "btnLog", Canvas_Left=243, Canvas_Top=608, Width=112, Height=26, FontSize=11, CornerRadius=8, Background="#292524",
+        Foreground="#A8A29E", Content="List moves: off", OnClick="LogOn"),
+    ctl("TextBlock", "lblFoot", Canvas_Left=10, Canvas_Top=614, Width=228, Height=18, FontSize=11, Foreground="#78716C",
         Text=f"BoredGames {VERSION}  ·  made with Visualised"),
     ctl("Timer", "tmr", Interval=100, IsEnabled="false", OnTick="Tick"),
 ]
@@ -74,6 +76,10 @@ if BG.scan then BG.Press() elseif i then BG.Touch(i) end"""),
     script("Tick", "BG.Tick()"),
     script("New", "BG.New()"),
     script("Game", "BG.Next()"),
+    script("LogOn", """BG.showlog = not BG.showlog
+Vml("SetSetting", "bg.log", BG.showlog and "on" or "off")
+BG.Labels()
+BG.Log()"""),
     script("Size", "BG.Size()"),
     script("Mode", """BG.mode = BG.mode == "tablet" and "friend" or "tablet"
 Vml("SetSetting", "bg.mode", BG.mode)

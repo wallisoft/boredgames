@@ -157,7 +157,7 @@ end
 -- ---- the moves so far, under the buttons (a game that gives note()); before the first move, the last game's
 function BG.Log()
   local text = ""
-  if GAME.note then
+  if GAME.note and BG.showlog then                       -- (only when asked for: it is a distraction otherwise)
     if #BG.hist > 0 then text = "Moves: " .. table.concat(BG.hist, " ")
     else
       local last = kept("last." .. GAME.id, "")
@@ -344,6 +344,8 @@ function BG.Labels()
   else set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here") end
   set("btnScan", "Content", BG.scan and "One press: on" or "One press: off")
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
+  set("btnLog", "Content", BG.showlog and "List moves: on" or "List moves: off")
+  set("btnLog", "IsVisible", GAME.note and "true" or "false")
   set("btnSize", "IsVisible", GAME.sizes and "true" or "false")
   if GAME.sizes then
     local n = tonumber(kept("size." .. GAME.id, "")) or GAME.sizes[2] or GAME.sizes[1]
@@ -386,6 +388,7 @@ function BG.Open()
   BG.mode = kept("mode", "tablet")
   BG.scan = kept("scan", "on") == "on"
   BG.voice = kept("voice", "on") == "on"
+  BG.showlog = kept("log", "off") == "on"                 -- (the moves are kept either way: turning it on shows them)
   BG.level = tonumber(kept("level", ""))
   math.randomseed(os.time())
   BG.Use(kept("game", GAMES[1].id))

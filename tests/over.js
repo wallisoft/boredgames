@@ -12,6 +12,8 @@ const play = () => { if (done) return; if (/wins|draw/.test(bar())) { done = tru
 const steps = [
   () => named("btnGame").click(), null,
   () => tap("One press: on"), null,
+  () => note("the list of moves to begin with: " + (log() ? "SHOWING" : "hidden") + ", button says " + named("btnLog").textContent.trim()),
+  () => named("btnLog").click(), null,
 ];
 for (let k = 0; k < 44; k++) steps.push(play);
 steps.push(
