@@ -7,7 +7,8 @@
 -- A move is { to = tile } (drop a counter, turn a card) or { from = tile, to = tile } (move a piece: the piece is
 -- chosen first, then where it goes). A game may also give: size(s) -> columns, rows; look = colours; tile(s, i) -> a
 -- tile's own colour; aim(s, i) -> the move a touch on tile i means; score(s, me) for the tablet's play, and level (how
--- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); solo = true (one player only:
+-- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); hidden = true (something is kept from the players, so no move can be
+-- taken back); solo = true (one player only:
 -- the button that chooses who to play is put away); sizes = { ... } to choose from.
 BG = BG or {}
 local json = require("dkjson")
@@ -156,6 +157,8 @@ end
 
 function BG.Play(m)
   local before = BG.state
+  BG.past[#BG.past + 1] = { s = before, n = #BG.hist }     -- (kept, so that it can be taken back: Oops)
+  if #BG.past > 60 then table.remove(BG.past, 1) end
   BG.state = GAME.play(before, m)
   if GAME.note then BG.hist[#BG.hist + 1] = GAME.note(before, m, BG.state) end
   BG.Say(GAME.say and GAME.say(before, m, BG.state))
@@ -165,9 +168,28 @@ end
 function BG.New()
   if BG.hist and #BG.hist > 0 then keep("last." .. GAME.id, table.concat(BG.hist, " ")) end   -- (the game just ended can still be read)
   BG.state = GAME.start({ size = tonumber(kept("size." .. GAME.id, "")), two = BG.mode == "friend" })
-  BG.shown, BG.hist = {}, {}
+  BG.shown, BG.hist, BG.past = {}, {}, {}
   BG.Turn()
   BG.Say("New game of " .. GAME.name .. ".")
+end
+
+-- Oops: the last move taken back. Against the tablet that is the player's own last move and the tablet's answer to it,
+-- so it is the player's turn again; with a friend, or alone, just the one move. As often as wanted, back to where this
+-- sitting began, and after a game has ended too. Not in a game with something hidden (GAME.hidden): that would be peeping.
+function BG.Oops()
+  if GAME.hidden then return end
+  if #BG.past == 0 then
+    if BG.phase ~= "over" then BG.Status("Nothing to take back.") end
+    return
+  end
+  local was
+  repeat was = table.remove(BG.past)
+  until #BG.past == 0 or GAME.alone or BG.mode ~= "tablet" or was.s.turn ~= 2
+  while #BG.hist > was.n do table.remove(BG.hist) end
+  BG.state, BG.step, BG.think, BG.from = was.s, nil, nil, nil
+  BG.Clock()
+  BG.Turn()
+  BG.Say("Taken back.")
 end
 
 -- ---- the moves so far, under the buttons (a game that gives note()); before the first move, the last game's
@@ -360,6 +382,7 @@ function BG.Labels()
   if GAME.alone then set("btnMode", "Content", BG.mode == "tablet" and "Players: one" or "Players: two")
   else set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here") end
   set("btnMode", "IsVisible", GAME.solo and "false" or "true")
+  set("btnOops", "IsVisible", GAME.hidden and "false" or "true")
   set("btnScan", "Content", BG.scan and "One press: on" or "One press: off")
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
   set("btnLog", "Content", BG.showlog and "List moves: on" or "List moves: off")
@@ -385,7 +408,7 @@ function BG.Use(id)                                      -- this game: where it 
   BG.COL = {}
   for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
   BG.COL.edge = GAME.look and GAME.look.edge              -- (only a game that asks for it)
-  BG.step, BG.think, BG.laid, BG.hist, BG.won, BG.barcol = nil, nil, nil, {}, nil, nil
+  BG.step, BG.think, BG.laid, BG.hist, BG.won, BG.barcol, BG.past = nil, nil, nil, {}, nil, nil, {}
   BG.Labels()
   local saved = json.decode(kept("state." .. GAME.id, "")) or {}
   local s = saved.s

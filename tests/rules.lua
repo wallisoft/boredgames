@@ -296,5 +296,35 @@ s = { b = { 1, 2, 3, 4, 5, 6, 7, 0, 8 }, n = 3, turn = 1, count = 0 }
 check("slide: only tiles beside the gap can go", #L.moves(s) == 3)
 t = L.play(s, { to = 9 })
 check("slide: in order ends it, moves counted", t.b[8] == 8 and t.b[9] == 0 and L.over(t) and L.over(t).text == "Solved, in 1 move." and #L.moves(t) == 0)
+
+-- ---- Oops: a move taken back, with the tablet's answer to it
+GAMES = { N, P }
+BG.mode, BG.voice, BG.scan = "tablet", false, false
+BG.Use("noughts")
+BG.Play({ to = 5 })
+check("oops: the tablet is about to answer", BG.think ~= nil and BG.state.turn == 2 and #BG.hist == 1)
+for k = 1, 8 do BG.Tick() end
+local marks = 0 for i = 1, 9 do if BG.state.b[i] ~= 0 then marks = marks + 1 end end
+check("oops: it has answered", marks == 2 and BG.state.turn == 1 and #BG.hist == 2)
+BG.Oops()
+marks = 0 for i = 1, 9 do if BG.state.b[i] ~= 0 then marks = marks + 1 end end
+check("oops: both moves are taken back, and it is the player's turn", marks == 0 and BG.state.turn == 1 and #BG.hist == 0 and BG.mine and #BG.past == 0)
+BG.Play({ to = 1 })
+BG.Oops()
+check("oops: taken back while the tablet was still thinking", BG.think == nil and BG.state.b[1] == 0 and BG.state.turn == 1)
+BG.mode = "friend"
+BG.Play({ to = 1 }) BG.Play({ to = 2 })
+BG.Oops()
+check("oops: with a friend, one move at a time", BG.state.b[1] == 1 and BG.state.b[2] == 0 and BG.state.turn == 2 and #BG.hist == 1)
+for _, i in ipairs({ 5, 3, 9, 7, 2 }) do BG.Play({ to = i }) end     -- crosses on 1 3 7, noughts on 5 9 2: crosses win down the left
+BG.Play({ to = 4 })
+check("oops: a game that has ended", BG.phase == "over")
+BG.Oops()
+check("oops: ... can be taken back too", BG.phase ~= "over" and BG.state.b[4] == 0 and N.over(BG.state) == nil)
+GAME = P
+BG.Use("pairs")
+BG.Play({ to = 1 })
+BG.Oops()
+check("oops: not where something is hidden", BG.state.up[1] == 1)
 print(ok .. " passed, " .. bad .. " failed")
 os.exit(bad == 0 and 0 or 1)

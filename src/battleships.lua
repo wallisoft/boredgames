@@ -1,7 +1,7 @@
 -- Battleships, as a game file: five ships are hidden on the board (one of four squares, two of three, two of two),
 -- and each move fires at a square: a hit or a miss. One player counts the shots it takes to sink them all; two take
 -- turns at the same sea, a hit earns another go, and whoever has more hits wins. A move is { to = the square }.
-local B = { id = "battleships", name = "Battleships", players = { "First player", "Second player" }, alone = true,
+local B = { id = "battleships", name = "Battleships", players = { "First player", "Second player" }, alone = true, hidden = true,
             words = { to = "a square to fire at" },
             look = { dark = "#1E40AF", light = "#1E40AF", to = "#2450C8", marks = { "#F8FAFC", "#F8FAFC" } } }
 local FLEET = { 4, 3, 3, 2, 2 }

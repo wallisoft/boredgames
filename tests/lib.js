@@ -8,7 +8,7 @@ const bar = () => named("btnPress").textContent.trim();
 const game = () => named("btnGame").textContent.trim().replace(/\s*›$/, "");
 const fits = () => { const b = named("btnGame"); return b.scrollWidth <= b.clientWidth + 1 ? "name fits" : "NAME TOO WIDE"; };
 const who = () => on(named("btnMode")) ? named("btnMode").textContent.trim() : "no players button";
-const look = () => note(game() + ": " + tiles() + " tiles, " + marked() + " marked, " + fits() + ", " + who() + (on(named("btnSize")) ? ", " + named("btnSize").textContent.trim() : "") + " || " + bar());
+const look = () => note(game() + ": " + tiles() + " tiles, " + marked() + " marked, " + fits() + ", " + who() + (on(named("btnSize")) ? ", " + named("btnSize").textContent.trim() : "") + (on(named("btnOops")) ? "" : ", no Oops") + " || " + bar());
 const next = [() => named("btnGame").click(), null, look];
 const wait = [null, null, null, null, null, null, null, null];
 let gap = 0;
@@ -20,6 +20,7 @@ const steps = [
   ...next, () => q(5).click(), ...wait, () => note("  a cross in the middle, and the tablet's nought: " + marked() + " marks || " + bar()),
   ...next, () => q(53).click(), null, () => q(37).click(), ...wait,
   () => note("  pawn e2 to e4: e2 " + (q(53).textContent.trim() ? "STILL FULL" : "empty") + ", e4 " + (q(37).textContent.trim() ? "has it" : "EMPTY") + ", pawn drawn as " + getComputedStyle(q(37)).fontSize + " text in " + getComputedStyle(q(37)).color + ", " + marked() + " pieces || " + bar()),
+  () => tap("Oops"), null, () => note("  Oops: e2 " + (q(53).textContent.trim() ? "has its pawn back" : "STILL EMPTY") + ", e4 " + (q(37).textContent.trim() ? "STILL FULL" : "empty") + ", " + marked() + " pieces || " + bar()),
   ...next, () => q(1).click(), null, () => note("  a shot at the top left: " + marked() + " marked (" + q(1).textContent.trim() + ") on " + getComputedStyle(q(1)).backgroundColor + " || " + bar()),
   ...next, () => q(11).click(), null, () => q(25).click(), null, () => note("  a peg jumped into the middle: " + marked() + " pegs || " + bar()),
   ...next,

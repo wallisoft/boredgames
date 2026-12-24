@@ -23,6 +23,7 @@ friend. BoredGames is for that.
   then a square in it: any square in two presses.
 - **Only the moves you can make.** The highlight visits the pieces that can move, then where each can go.
 - **No clock, ever.** A game can be left overnight.
+- **Oops.** A move can be taken back, as often as wanted (not where something is hidden: Pairs, Battleships).
 - **Each move is spoken.**
 - **Nothing to sign up for.** No accounts, no adverts, no chat. To begin with, players are in the same building.
 

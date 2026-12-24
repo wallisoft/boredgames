@@ -2,7 +2,7 @@
 -- (two pairs) to eight by eight (thirty-two). One player counts the turns taken; two take turns, and a pair found
 -- earns another go. A move is { to = the card to turn over }. Two that did not match stay showing until the next card
 -- is turned, so there is as long as anyone wants to look at them.
-local P = { id = "pairs", name = "Pairs", players = { "First player", "Second player" }, alone = true, sizes = { 2, 4, 6, 8 },
+local P = { id = "pairs", name = "Pairs", players = { "First player", "Second player" }, alone = true, hidden = true, sizes = { 2, 4, 6, 8 },
             words = { to = "a card" },
             look = { dark = "#115E59", light = "#115E59", to = "#0F766E", marks = { "#1C1917", "#1C1917" } } }
 -- Pictures chosen to be told apart at a glance, small: different shapes and colours, nothing that looks like another.

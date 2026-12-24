@@ -5,7 +5,7 @@ and the games (a file of rules each in src/: GAMES below). The parts are plain L
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 GAMES = ["draughts", "four", "pairs", "reversi", "noughts", "chess", "battleships", "solitaire", "slide"]
 # (src/<name>.lua each: the first is the one a new tablet opens on)
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
@@ -49,8 +49,10 @@ below = TOP + 8 * (TILE + GAP) + 6
 parts += [
     ctl("Button", "btnPress", Canvas_Left=5, Canvas_Top=below, Width=350, Height=58, FontSize=15, CornerRadius=10, Background="#292524",
         Foreground="#E7E5E4", Content="", OnClick="Press"),
-    ctl("Button", "btnNew", Canvas_Left=5, Canvas_Top=below + 68, Width=172, Height=44, FontSize=15, CornerRadius=10, Background="#0F766E",
+    ctl("Button", "btnNew", Canvas_Left=5, Canvas_Top=below + 68, Width=84, Height=44, FontSize=15, CornerRadius=10, Background="#0F766E",
         Foreground="#FFFFFF", Content="New game", OnClick="New"),
+    ctl("Button", "btnOops", Canvas_Left=93, Canvas_Top=below + 68, Width=84, Height=44, FontSize=15, CornerRadius=10, Background="#B45309",
+        Foreground="#FFFFFF", Content="Oops", ToolTip="Take the last move back", OnClick="Oops"),
     ctl("Button", "btnMode", Canvas_Left=183, Canvas_Top=below + 68, Width=172, Height=44, FontSize=15, CornerRadius=10, Background="#292524",
         Foreground="#E7E5E4", Content="Against: the tablet", OnClick="Mode"),
     ctl("Button", "btnScan", Canvas_Left=5, Canvas_Top=below + 118, Width=172, Height=44, FontSize=15, CornerRadius=10, Background="#292524",
@@ -76,6 +78,7 @@ if BG.scan then BG.Press() elseif i then BG.Touch(i) end"""),
     script("Press", "BG.Press()"),
     script("Tick", "BG.Tick()"),
     script("New", "BG.New()"),
+    script("Oops", "BG.Oops()"),
     script("Game", "BG.Next()"),
     script("LogOn", """BG.showlog = not BG.showlog
 Vml("SetSetting", "bg.log", BG.showlog and "on" or "off")
