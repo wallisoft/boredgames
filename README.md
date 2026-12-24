@@ -1,0 +1,49 @@
+# BoredGames
+
+Board games, card games and quizzes for people who can press one switch, make a sound, or point with their head.
+Play alone, with someone in the next room, or with a lounge watching on the telly. Free, and nothing has a timer.
+
+**Status: the plan.** Nothing is built yet. The site is https://boredgames.vml.onl
+
+## The idea
+
+Plenty of equipment helps someone ask for a drink or change the channel. Very little helps them have a game with a
+friend. BoredGames is for that.
+
+- **One press is enough.** The whole screen is the switch; a highlight moves and a press chooses. A touch, a sound,
+  a blink or a head pointer all count. These come from [Buttons](https://github.com/wallisoft/buttons).
+- **Row first, then square.** Sixty-four squares one at a time is a long walk, so the highlight chooses a row and
+  then a square in it: any square in two presses.
+- **Only the moves you can make.** The highlight visits the pieces that can move, then where each can go.
+- **No clock, ever.** A game can be left overnight.
+- **Each move is spoken.**
+- **Nothing to sign up for.** No accounts, no adverts, no chat. To begin with, players are in the same building.
+
+## One engine, a small file per game
+
+A board of tiles behaves the same whatever is played on it. A game is a small file that answers four questions and
+knows nothing about screens, switches or networks:
+
+| | |
+|---|---|
+| `start` | What is on the board when the game begins, and who goes first |
+| `moves` | What this player may do now: which pieces, and where each can go |
+| `play`  | The board after a move, and whose turn is next |
+| `over`  | Whether it has finished, and who won (or that nobody needs to) |
+
+The engine does the rest, once, for every game: draws the 8x8 tiles, steps the highlight through the moves on offer,
+says the move aloud, sends it to the other player, and keeps the game for tomorrow. A new game is a new file, fetched
+when it is wanted, with no new app to install.
+
+## The order of building
+
+1. Row-then-square stepping (in Buttons, where every large board gains from it)
+2. The 8x8 board and the four-question game file
+3. The same game on two tablets on one Wi-Fi
+4. Games: quiz first (four answers; rounds as plain files anyone can write), then draughts, four in a row and pairs;
+   then chess, reversi, battleships, mosaic (a picture made together, not a contest), cards, bingo and dominoes
+5. A television as the shared board, and the tablet as a gentle opponent
+
+## Made with
+
+[Visualised](https://visualised.io), by Wallisoft with Claude. MIT licence.
