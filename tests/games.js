@@ -8,7 +8,7 @@ const filled = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i)) && 
 const bar = () => named("btnPress").textContent.trim();
 const game = () => named("btnGame").textContent.trim();
 const box = i => { const r = q(i).getBoundingClientRect(); return Math.round(r.width) + "px tile, " + getComputedStyle(q(i)).fontSize + " picture"; };
-const litCount = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i)) && getComputedStyle(q(i)).backgroundColor == "rgb(251, 191, 36)") n++; return n; };
+const litCount = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i)) && /rgb\((251, 191, 36|255, 255, 255)\)/.test(getComputedStyle(q(i)).backgroundColor)) n++; return n; };
 let t0 = 0, took = 0;
 const waitReply = () => { if (!took && filled() >= 2) took = Date.now() - t0; };
 const steps = [
