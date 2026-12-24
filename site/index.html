@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoredGames: board games, cards and quizzes you can play with one button</title>
+<meta name="description" content="BoredGames is a free set of board games, card games and quizzes for people who press one switch, make a sound, or point with their head. Play alone, with someone in the next room, or on the big telly. Coming soon.">
+<meta property="og:title" content="BoredGames: games you can play with one button">
+<meta property="og:description" content="Free board games, cards and quizzes for anyone who can press one switch. Play together from different rooms. Coming soon.">
+<link rel="icon" href="boredgames.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<style>
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; width: 100%; max-width: 320px; aspect-ratio: 1; padding: 10px; background: #1C1917; border-radius: 18px; box-shadow: 0 18px 40px rgba(0,0,0,.25); }
+  .board i { border-radius: 5px; background: #44403C; display: block; position: relative; }
+  .board i:nth-child(16n+1), .board i:nth-child(16n+3), .board i:nth-child(16n+5), .board i:nth-child(16n+7),
+  .board i:nth-child(16n+10), .board i:nth-child(16n+12), .board i:nth-child(16n+14), .board i:nth-child(16n+16) { background: #57534E; }
+  .board i.row { outline: 2px solid #FBBF24; outline-offset: -2px; }
+  .board i.lit { background: #FBBF24; }
+  .board i.a::after, .board i.b::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: #F0FDFA; }
+  .board i.b::after { background: #0F766E; }
+  .soon { display: inline-block; margin-bottom: 14px; background: #FEF3C7; color: #92400E; font-weight: 600; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+  .tell form { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .tell input[type=email] { flex: 1; min-width: 220px; padding: 12px 14px; border: 1px solid #D6D3D1; border-radius: 10px; font: inherit; }
+  .tell button { padding: 12px 22px; border: 0; border-radius: 10px; background: #0F766E; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .tell .hp { position: absolute; left: -9999px; }
+  .thanks { display: none; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 10px 14px; border-radius: 10px; }
+  .said .thanks { display: block; } .said form { display: none; }
+  table.rules { border-collapse: collapse; width: 100%; margin-top: 14px; }
+  table.rules td { border-top: 1px solid var(--line); padding: 10px 12px 10px 0; vertical-align: top; }
+  table.rules td:first-child { font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <a class="brand" href="./"><img src="boredgames.svg" alt="">BoredGames</a>
+  <a href="#what">The idea</a><a href="#games">The games</a><a href="#together">Playing together</a><a href="#engine">How it's built</a>
+  <a class="btn" href="#tell">Tell me when</a>
+</nav></div></header>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <span class="soon">Coming soon</span>
+    <h1>Games you can play with one button. <span>Free, and better with company.</span></h1>
+    <p class="lead">BoredGames is a set of board games, card games and quizzes for people who can press one switch, make a sound, or point with their head. Play by yourself, with someone in the next room, or with a whole lounge watching on the telly. Nobody is rushed and nothing has a timer.</p>
+    <div class="cta"><a class="primary" href="#tell">Tell me when it's ready</a><a class="ghost" href="#games">What's planned</a></div>
+    <span class="pill">Free and open source &middot; Android phones and tablets &middot; made with Visualised</span>
+  </div>
+  <div class="board" role="img" aria-label="An eight by eight board of tiles. One row is outlined in yellow and one square in it is lit: first the row is chosen, then the square.">
+    <i></i><i class="b"></i><i></i><i class="b"></i><i></i><i class="b"></i><i></i><i class="b"></i>
+    <i class="b"></i><i></i><i class="b"></i><i></i><i class="b"></i><i></i><i class="b"></i><i></i>
+    <i></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i></i>
+    <i class="row"></i><i class="row"></i><i class="row b"></i><i class="row"></i><i class="row lit"></i><i class="row"></i><i class="row"></i><i class="row"></i>
+    <i></i><i class="a"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="a"></i><i></i>
+    <i></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="a"></i>
+    <i class="a"></i><i></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="a"></i><i></i>
+  </div>
+</div></div>
+
+<section id="what"><div class="wrap">
+  <h2>The idea</h2>
+  <p class="sub">Plenty of equipment helps someone ask for a drink or change the channel. Very little helps them have a game with a friend. BoredGames is for that: something to do together, at whatever pace suits.</p>
+  <div class="grid">
+    <div class="card"><h3><span class="dot"></span>One press is enough</h3><p>The whole screen is the switch. A highlight moves across the board; press when it reaches what you want. A touch, a sound, a blink or a head pointer all count as a press.</p></div>
+    <div class="card"><h3><span class="dot amber"></span>Row first, then square</h3><p>A board has sixty-four squares, which is a long walk one at a time. So the highlight chooses a row, then a square in it: any square in two presses.</p></div>
+    <div class="card"><h3><span class="dot"></span>Only the moves you can make</h3><p>The highlight visits the pieces that can move, then the places each can go. You are never left stepping past forty squares that are no use to you.</p></div>
+    <div class="card"><h3><span class="dot"></span>No clock, ever</h3><p>Take thirty seconds or thirty minutes over a move. A game can be left overnight and picked up after breakfast.</p></div>
+    <div class="card"><h3><span class="dot amber"></span>It says what happened</h3><p>Each move is spoken, so the game can be followed without watching the screen closely. Speech can be turned off.</p></div>
+    <div class="card"><h3><span class="dot"></span>Nothing to sign up for</h3><p>No accounts, no adverts, no chat with strangers, nothing sent anywhere but to the person you are playing.</p></div>
+  </div>
+</div></section>
+
+<section id="games" class="alt"><div class="wrap">
+  <h2>The games</h2>
+  <p class="sub">Planned, roughly in this order. The first is the simplest, so that it can be tried with real players before anything grander is built.</p>
+  <div class="chans">
+    <div class="card"><h3><span class="dot"></span>First</h3><ul>
+      <li><strong>Quiz</strong>: four big answers to each question, alone or with everyone in the room. Rounds are plain files, so a family or a home can write its own: local history, the music of one decade, the people in the photographs</li>
+      <li><strong>Draughts</strong> and <strong>four in a row</strong>: two players, quick to learn</li>
+      <li><strong>Pairs</strong>: turn over two tiles and remember where things are</li>
+    </ul></div>
+    <div class="card"><h3><span class="dot amber"></span>Then</h3><ul>
+      <li><strong>Chess</strong>, <strong>reversi</strong> and <strong>battleships</strong> on the same board</li>
+      <li><strong>Mosaic</strong>: not a contest. Choose a colour, choose a square, and a picture grows; two people can make one together</li>
+      <li><strong>Cards</strong>: pontoon, rummy and patience, with the hand laid out as tiles</li>
+      <li><strong>Bingo</strong> and <strong>dominoes</strong>, for a room full of players</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section id="together"><div class="wrap">
+  <h2>Playing together</h2>
+  <p class="sub">The same game on more than one screen, each person pressing in their own way.</p>
+  <div class="grid">
+    <div class="card"><h3><span class="dot"></span>Room to room</h3><p>Two people who can't easily get to the same table can still have a game: a tablet each, on the same Wi-Fi, and the board is shared.</p></div>
+    <div class="card"><h3><span class="dot amber"></span>The telly as the table</h3><p>In a lounge, a television can show the board for everyone watching while each player uses their own phone or tablet.</p></div>
+    <div class="card"><h3><span class="dot"></span>Someone to play against</h3><p>When nobody else is about, the tablet will take the other side at a gentle level.</p></div>
+  </div>
+  <div class="story"><strong>To begin with, players are people in the same building.</strong> There is no playing with strangers and no messaging. If you look after people who might use it, we would rather you tried it with them first and told us what was wrong with it.</div>
+</div></section>
+
+<section id="engine" class="alt"><div class="wrap">
+  <h2>How it's built</h2>
+  <p class="sub">A board of tiles behaves the same whatever is being played on it. So BoredGames is one engine and a small file for each game. The file answers four questions and knows nothing about screens, switches or networks.</p>
+  <table class="rules">
+    <tr><td>Start</td><td>What is on the board when the game begins, and who goes first.</td></tr>
+    <tr><td>Moves</td><td>What this player may do now: which pieces, and where each can go.</td></tr>
+    <tr><td>Play</td><td>What the board looks like after a move, and whose turn is next.</td></tr>
+    <tr><td>Over</td><td>Whether it has finished, and who won (or that nobody needs to).</td></tr>
+  </table>
+  <p class="sub" style="margin-top:18px">Everything else is the engine's job, once, for every game: drawing the sixty-four tiles, stepping the highlight through the moves on offer, saying the move aloud, sending it to the other player, and keeping the game for tomorrow. A new game is a new file, fetched when it is wanted, with no new app to install. The ways of pressing come from <a href="https://buttons.vml.onl">Buttons</a>, which is where they were worked out.</p>
+</div></section>
+
+<section id="tell"><div class="wrap"><div class="get">
+  <h2 style="margin-top:0">Tell me when it's ready</h2>
+  <p class="sub">BoredGames isn't built yet: this page is the plan. Leave an address and you'll get one email when there is something to play.</p>
+  <div class="tell" id="tellbox">
+    <form method="post" action="https://tiny-web.uk/api/notify.php">
+      <input type="hidden" name="service" value="boredgames">
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="email" name="email" required placeholder="you@example.com" aria-label="Your email address">
+      <button type="submit">Tell me</button>
+    </form>
+    <div class="thanks">Thank you. One email, when there's a game to play.</div>
+    <small>One email. Nothing else, and never passed on.</small>
+  </div>
+</div></div></section>
+
+<footer><div class="wrap">
+  <div>BoredGames is made by <a href="https://github.com/wallisoft">Wallisoft</a> with Claude, in <a href="https://visualised.io">Visualised</a> &middot; Hosted on <a href="https://tiny-host.uk">tiny-host.uk</a></div>
+  <div>More from us: <a href="https://buttons.vml.onl">Buttons</a> &middot; <a href="https://lights.vml.onl">Lights</a> &middot; <a href="https://gmen.vml.onl">gmen</a></div>
+</div></footer>
+<script>if (/[?&]thanks=1/.test(location.search)) document.getElementById("tellbox").classList.add("said");</script>
+</body>
+</html>
