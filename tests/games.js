@@ -17,6 +17,7 @@ const steps = [
   () => note("next game: " + game() + ", " + tiles() + " tiles, " + box(1) + " || " + bar()),
   () => note("holes with an edge (the seven that can be played): " + (() => { let n = 0; for (let i = 1; i <= 42; i++) if (parseInt(getComputedStyle(q(i)).borderTopWidth) == 2) n++; return n; })()),
   () => tap("One press: on"), null,
+  () => note("the bar: " + bar() + " in " + getComputedStyle(named("btnPress")).color + ", edge " + getComputedStyle(named("btnPress")).borderTopWidth),
   () => { t0 = Date.now(); q(4).click(); },                 // the top of the middle column: the counter falls to the bottom
   waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply,
   () => note("my counter at the bottom of column 4: " + (getComputedStyle(q(39)).backgroundColor == "rgb(239, 68, 68)" ? "yes" : "NO") + "; the tablet answered: " + (took ? "yes, within " + took + " ms (0.7 s of that is a pause)" : "NOT YET") + " || " + bar()),

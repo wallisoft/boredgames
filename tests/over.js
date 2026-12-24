@@ -8,7 +8,7 @@ const green = () => { let n = 0; for (let i = 1; i <= 42; i++) if (on(q(i)) && p
 const bar = () => named("btnPress").textContent.trim();
 const log = () => named("lblLog").textContent.trim();
 let col = 0, done = false, cnt = 0;
-const play = () => { if (done) return; if (/wins|draw/.test(bar())) { done = true; cnt = filled(); return; } if (/Red to move/.test(bar())) { col = col % 2 + 1; q(col).click(); } };   // (columns 1 and 2 only: no defence at all)
+const play = () => { if (done) return; if (/wins|draw/.test(bar())) { done = true; cnt = filled(); return; } if (/Red \(you\) to move/.test(bar())) { col = col % 2 + 1; q(col).click(); } };   // (columns 1 and 2 only: no defence at all)
 const steps = [
   () => named("btnGame").click(), null,
   () => tap("One press: on"), null,

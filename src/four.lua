@@ -2,6 +2,7 @@
 -- place, and four of one colour in a line (across, down or slanting) wins. Tiles are numbered 1 to 42, left to right
 -- and top to bottom. A move is { to = the tile the counter lands on }.
 local F = { id = "four", name = "Four in a Row", players = { "Red", "Yellow" }, sweep = "columns", level = 5,
+            tint = true,                                   -- (the bar is written in the colour of whoever is to move)
             round = true,                                  -- (every tile a round hole; a counter is the hole filled with its colour,
                                                            --  so it sits dead centre whatever the tablet's letters look like)
 

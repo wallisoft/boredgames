@@ -5,7 +5,7 @@ and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts ar
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
@@ -46,7 +46,7 @@ for i in range(64):
                      Content="", OnClick="Tile"))
 below = TOP + 8 * (TILE + GAP) + 6
 parts += [
-    ctl("Button", "btnPress", Canvas_Left=5, Canvas_Top=below, Width=350, Height=58, FontSize=16, CornerRadius=10, Background="#292524",
+    ctl("Button", "btnPress", Canvas_Left=5, Canvas_Top=below, Width=350, Height=58, FontSize=15, CornerRadius=10, Background="#292524",
         Foreground="#E7E5E4", Content="", OnClick="Press"),
     ctl("Button", "btnNew", Canvas_Left=5, Canvas_Top=below + 68, Width=172, Height=44, FontSize=15, CornerRadius=10, Background="#0F766E",
         Foreground="#FFFFFF", Content="New game", OnClick="New"),

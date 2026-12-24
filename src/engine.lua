@@ -21,7 +21,18 @@ BG.COL0 = { light = "#D6D3D1", dark = "#57534E", lit = "#FBBF24", chosen = "#22C
             marks = { "#FAFAF9", "#1C1917" } }           -- (marks: player 1's pieces and player 2's)
 BG.COL, BG.shown, BG.ringed, BG.tile, BG.cols, BG.rows, BG.n = BG.COL0, {}, {}, 42, 8, 8, 64
 
-function BG.Status(text) set("btnPress", "Content", text) end   -- (the bar under the board: what to do, and the press itself)
+-- The bar under the board: what to do, and the press itself. In a game whose sides are colours (GAME.tint) its words
+-- and its edge are the colour of whoever they are about, so "Red to move" is red: no remembering who is which.
+function BG.Status(text, who)
+  set("btnPress", "Content", text)
+  local c = (GAME.tint and who and who > 0 and BG.COL.marks[who]) or "#E7E5E4"
+  if BG.barcol ~= c then
+    BG.barcol = c
+    set("btnPress", "Foreground", c)
+    set("btnPress", "BorderBrush", c)
+    set("btnPress", "BorderThickness", c == "#E7E5E4" and "0" or "3")
+  end
+end
 function BG.Say(text) if BG.voice and text and text ~= "" then Vml("Speak", text) end end
 local function has(list, i) for _, v in ipairs(list) do if v == i then return true end end return false end
 local function row(i) return math.floor((i - 1) / BG.cols) + 1 end
@@ -90,7 +101,8 @@ end
 -- ---- whose turn, and what they may do
 local function ask()
   local what = BG.phase == "piece" and (GAME.words and GAME.words.piece or "a piece") or (GAME.words and GAME.words.to or "where it goes")
-  local who = (GAME.alone and not BG.state.two) and "" or (GAME.players[BG.state.turn] .. " to move. ")
+  local you = (BG.mode == "tablet" and not GAME.alone) and " (you)" or ""
+  local who = (GAME.alone and not BG.state.two) and "" or (GAME.players[BG.state.turn] .. you .. " to move. ")
   if BG.from then return BG.scan and "Press to choose where it goes." or "Touch where it goes (or the piece, to put it back)." end
   return who .. (BG.scan and "Press to choose " or "Touch ") .. what .. "."
 end
@@ -125,7 +137,7 @@ function BG.Turn()
     BG.won, BG.overAt = over.line, os.time()
     BG.Draw()
     local text = over.text or ((over.winner or 0) == 0 and ("A draw: " .. over.why .. ".") or (GAME.players[over.winner] .. " wins: " .. over.why .. "."))
-    BG.Status(text .. "  Again?")                         -- (short: the bar is one line)
+    BG.Status(text .. "  Again?", over.winner)             -- (short: the bar is one line)
     BG.Say(text)
     return
   end
@@ -133,9 +145,9 @@ function BG.Turn()
   choices()
   BG.Draw()
   if BG.mine then
-    BG.Status(ask())
+    BG.Status(ask(), s.turn)
   else
-    BG.Status(GAME.players[s.turn] .. " is thinking...")
+    BG.Status(GAME.players[s.turn] .. " (the tablet) is thinking...", s.turn)
     BG.think = 700                                         -- (a moment, so the last move can be seen first)
     BG.Clock()
   end
@@ -180,12 +192,12 @@ function BG.Pick(i)                                      -- this piece (one of t
   end
   table.sort(BG.cands)
   BG.Draw()
-  BG.Status(ask())
+  BG.Status(ask(), BG.state.turn)
 end
 function BG.Unpick()
   choices()
   BG.Draw()
-  BG.Status(ask())
+  BG.Status(ask(), BG.state.turn)
 end
 function BG.Go(to)                                       -- to there (of several ways, the one that takes most)
   local best
@@ -370,7 +382,7 @@ function BG.Use(id)                                      -- this game: where it 
   BG.COL = {}
   for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
   BG.COL.edge = GAME.look and GAME.look.edge              -- (only a game that asks for it)
-  BG.step, BG.think, BG.laid, BG.hist, BG.won = nil, nil, nil, {}, nil
+  BG.step, BG.think, BG.laid, BG.hist, BG.won, BG.barcol = nil, nil, nil, {}, nil, nil
   BG.Labels()
   local saved = json.decode(kept("state." .. GAME.id, "")) or {}
   local s = saved.s
