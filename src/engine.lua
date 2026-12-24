@@ -1,7 +1,13 @@
--- BoredGames: the engine. One board of sixty-four tiles, played on by whatever game file is loaded (GAME: start,
--- moves, play, over, and how to draw and say things). The engine draws the board, offers only the moves that can be
--- made, takes a choice by a touch on a tile or by one press as a highlight steps through them, says each move aloud,
--- plays the other side when asked to, and keeps the game for next time. It knows nothing of any game's rules.
+-- BoredGames: the engine. Up to sixty-four tiles, laid out as whatever grid the game asks for, and played on by
+-- whichever game file is loaded (GAME: start, moves, play, over, and how to draw and say things). The engine draws the
+-- board, offers only the moves that can be made, takes a choice by a touch on a tile or by one press as a highlight
+-- steps through them, says each move aloud, plays the other side when asked to, and keeps each game for next time.
+-- It knows nothing of any game's rules.
+--
+-- A move is { to = tile } (drop a counter, turn a card) or { from = tile, to = tile } (move a piece: the piece is
+-- chosen first, then where it goes). A game may also give: size(s) -> columns, rows; look = colours; tile(s, i) -> a
+-- tile's own colour; aim(s, i) -> the move a touch on tile i means; score(s, me) for the tablet's play, and level (how
+-- far it looks ahead); alone = true (no tablet opponent: one player, or two taking turns); sizes = { ... } to choose from.
 BG = BG or {}
 local json = require("dkjson")
 local function set(n, p, v) Vml("SetProperty", n, p, v) end
@@ -9,58 +15,107 @@ local function keep(k, v) Vml("SetSetting", "bg." .. k, v) end
 local function kept(k, d) local v = Vml("GetSetting", "bg." .. k) or "" if v == "" then return d end return v end
 
 BG.STEP, BG.LAPS = 1500, 2                               -- the highlight: how long on each, and how many times round
-BG.COL = { light = "#D6D3D1", dark = "#57534E", lit = "#FBBF24", chosen = "#22C55E", can = "#0F766E", to = "#14B8A6", last = "#78716C" }
-BG.MARK = { "#FAFAF9", "#1C1917" }                       -- player 1's pieces and player 2's
-BG.shown = {}
+BG.ROWS_OVER = 8                                         -- more choices than this: the highlight steps by row first
+BG.BOARD = { left = 5, top = 52, side = 350, gap = 2 }   -- where the tiles go (make.py draws the same square)
+BG.COL0 = { light = "#D6D3D1", dark = "#57534E", lit = "#FBBF24", chosen = "#22C55E", can = "#0F766E", to = "#14B8A6", last = "#78716C",
+            marks = { "#FAFAF9", "#1C1917" } }           -- (marks: player 1's pieces and player 2's)
+BG.COL, BG.shown, BG.cols, BG.rows, BG.n = BG.COL0, {}, 8, 8, 64
 
 function BG.Status(text) set("btnPress", "Content", text) end   -- (the bar under the board: what to do, and the press itself)
-function BG.Say(text) if BG.voice then Vml("Speak", text) end end
+function BG.Say(text) if BG.voice and text and text ~= "" then Vml("Speak", text) end end
+local function has(list, i) for _, v in ipairs(list) do if v == i then return true end end return false end
+local function row(i) return math.floor((i - 1) / BG.cols) + 1 end
+
+-- ---- the tiles: as many as the game's grid, as big as fits the square; the rest put away
+function BG.Layout()
+  local c, r = 8, 8
+  if GAME.size then c, r = GAME.size(BG.state) end
+  if c == BG.cols and r == BG.rows and BG.laid == GAME.id then return end
+  BG.cols, BG.rows, BG.n, BG.laid, BG.shown = c, r, c * r, GAME.id, {}
+  local B = BG.BOARD
+  local t = math.floor((B.side + B.gap) / math.max(c, r)) - B.gap
+  local x0 = B.left + math.floor((B.side - (c * (t + B.gap) - B.gap)) / 2)
+  local y0 = B.top + math.floor((B.side - (r * (t + B.gap) - B.gap)) / 2)
+  for i = 1, 64 do
+    local q = "q" .. i
+    if i <= BG.n then
+      local rr, cc = math.floor((i - 1) / c), (i - 1) % c
+      set(q, "Canvas.Left", tostring(x0 + cc * (t + B.gap)))
+      set(q, "Canvas.Top", tostring(y0 + rr * (t + B.gap)))
+      set(q, "Width", tostring(t))
+      set(q, "Height", tostring(t))
+      set(q, "FontSize", tostring(math.floor(t * (GAME.scale or 0.6))))
+      set(q, "IsVisible", "true")
+    else
+      set(q, "IsVisible", "false")
+    end
+  end
+end
 
 -- ---- drawing: only the tiles that have changed
 function BG.Draw()
-  local s, lit, froms, tos = BG.state, BG.Lit(), {}, {}
-  if BG.phase == "piece" then for _, i in ipairs(BG.cands) do froms[i] = true end end
-  if BG.phase == "to" then for _, i in ipairs(BG.cands) do tos[i] = true end end
-  for i = 1, 64 do
+  local s, lit, cands, C = BG.state, BG.Lit(), {}, BG.COL
+  if BG.mine then for _, i in ipairs(BG.cands) do cands[i] = true end end
+  for i = 1, BG.n do
     local mark, whose = GAME.piece(s, i)
-    local bg = GAME.dark(i) and BG.COL.dark or BG.COL.light
-    if s.last and (s.last[1] == i or s.last[2] == i) then bg = BG.COL.last end
-    if BG.mine and froms[i] then bg = BG.COL.can end
-    if tos[i] then bg = BG.COL.to end
-    if BG.from == i then bg = BG.COL.chosen end
-    if lit == i then bg = BG.COL.lit end
+    local own = GAME.tile and GAME.tile(s, i)              -- (a tile the game colours itself, a card showing, keeps its colour)
+    local bg = own or (GAME.dark(i) and C.dark or C.light)
+    if s.last and has(s.last, i) then bg = C.last end
+    if cands[i] and not own then bg = BG.phase == "piece" and C.can or C.to end
+    if BG.from == i then bg = C.chosen end
+    if lit[i] then bg = C.lit end
     local key = (mark or "") .. (whose or 0) .. bg
     if BG.shown[i] ~= key then
       BG.shown[i] = key
       set("q" .. i, "Content", mark or "")
-      set("q" .. i, "Foreground", BG.MARK[whose or 1])
+      set("q" .. i, "Foreground", C.marks[whose or 1])
       set("q" .. i, "Background", bg)
     end
   end
 end
 
 -- ---- whose turn, and what they may do
+local function ask()
+  local what = BG.phase == "piece" and (GAME.words and GAME.words.piece or "a piece") or (GAME.words and GAME.words.to or "where it goes")
+  local who = (GAME.alone and not BG.state.two) and "" or (GAME.players[BG.state.turn] .. " to move. ")
+  if BG.from then return BG.scan and "Press to choose where it goes." or "Touch where it goes (or the piece, to put it back)." end
+  return who .. (BG.scan and "Press to choose " or "Touch ") .. what .. "."
+end
+local function choices()                                 -- what can be chosen now: pieces that can move, or places to go
+  BG.from, BG.cands, BG.step = nil, {}, nil
+  local two = BG.moves[1] and BG.moves[1].from
+  BG.phase = two and "piece" or "to"
+  local seen = {}
+  for _, m in ipairs(BG.moves) do
+    local i = two and m.from or m.to
+    if not seen[i] then seen[i] = true; BG.cands[#BG.cands + 1] = i end
+  end
+  table.sort(BG.cands, GAME.sweep == "columns" and function(a, b)
+    local ca, cb = (a - 1) % BG.cols, (b - 1) % BG.cols
+    if ca ~= cb then return ca < cb end
+    return a < b
+  end or nil)
+end
+
 function BG.Turn()
   local s = BG.state
-  keep("state", json.encode({ game = GAME.id, s = s, mode = BG.mode }))
+  keep("state." .. GAME.id, json.encode({ s = s }))
+  BG.Layout()
   BG.moves = GAME.moves(s)
-  BG.from, BG.phase, BG.cands, BG.step = nil, "piece", {}, nil
   local over = GAME.over(s, BG.moves)
   if over then
-    BG.phase, BG.mine = "over", false
+    BG.phase, BG.mine, BG.from, BG.cands, BG.step = "over", false, nil, {}, nil
     BG.Draw()
-    local text = GAME.players[over.winner] .. " wins: " .. over.why .. "."
+    local text = over.text or ((over.winner or 0) == 0 and ("A draw: " .. over.why .. ".") or (GAME.players[over.winner] .. " wins: " .. over.why .. "."))
     BG.Status(text .. "  New game?")
     BG.Say(text)
     return
   end
-  BG.mine = not (BG.mode == "tablet" and s.turn == 2)     -- (the tablet plays the second side)
-  local seen = {}
-  for _, m in ipairs(BG.moves) do if not seen[m.from] then seen[m.from] = true; BG.cands[#BG.cands + 1] = m.from end end
-  table.sort(BG.cands)
+  BG.mine = GAME.alone or not (BG.mode == "tablet" and s.turn == 2)     -- (the tablet plays the second side)
+  choices()
   BG.Draw()
   if BG.mine then
-    BG.Status(GAME.players[s.turn] .. " to move. " .. (BG.scan and "Press to choose a piece." or "Touch a piece."))
+    BG.Status(ask())
   else
     BG.Status(GAME.players[s.turn] .. " is thinking...")
     BG.think = 700                                         -- (a moment, so the last move can be seen first)
@@ -71,18 +126,18 @@ end
 function BG.Play(m)
   local before = BG.state
   BG.state = GAME.play(before, m)
-  BG.Say(GAME.say(before, m, BG.state))
+  BG.Say(GAME.say and GAME.say(before, m, BG.state))
   BG.Turn()
 end
 
 function BG.New()
-  BG.state = GAME.start()
+  BG.state = GAME.start({ size = tonumber(kept("size." .. GAME.id, "")), two = BG.mode == "friend" })
   BG.shown = {}
   BG.Turn()
-  BG.Say("New game. " .. GAME.players[BG.state.turn] .. " to move.")
+  BG.Say("New game of " .. GAME.name .. ".")
 end
 
--- ---- choosing: a piece, then where it goes
+-- ---- choosing: a piece, then where it goes (or, in a game with no pieces to pick up, just where)
 function BG.Pick(i)                                      -- this piece (one of those that can move)
   BG.from, BG.phase, BG.cands, BG.step = i, "to", {}, nil
   local seen = {}
@@ -91,67 +146,92 @@ function BG.Pick(i)                                      -- this piece (one of t
   end
   table.sort(BG.cands)
   BG.Draw()
-  BG.Status(BG.scan and "Press to choose where it goes." or "Touch where it goes (or the piece, to put it back).")
+  BG.Status(ask())
 end
 function BG.Unpick()
-  local s = BG.state
-  BG.from, BG.phase, BG.cands, BG.step = nil, "piece", {}, nil
-  local seen = {}
-  for _, m in ipairs(BG.moves) do if not seen[m.from] then seen[m.from] = true; BG.cands[#BG.cands + 1] = m.from end end
-  table.sort(BG.cands)
+  choices()
   BG.Draw()
-  BG.Status(GAME.players[s.turn] .. " to move. " .. (BG.scan and "Press to choose a piece." or "Touch a piece."))
+  BG.Status(ask())
 end
-function BG.Go(to)                                       -- the chosen piece, to there (of several ways, the one that takes most)
+function BG.Go(to)                                       -- to there (of several ways, the one that takes most)
   local best
   for _, m in ipairs(BG.moves) do
-    if m.from == BG.from and m.to == to and (not best or #m.takes > #best.takes) then best = m end
+    if m.from == BG.from and m.to == to and (not best or #(m.takes or {}) > #(best.takes or {})) then best = m end
   end
   if best then BG.Play(best) end
 end
-local function has(list, i) for _, v in ipairs(list) do if v == i then return true end end return false end
 
 -- A touch on a tile, when tiles are being touched directly.
 function BG.Touch(i)
   if BG.phase == "over" or not BG.mine then return end
+  if GAME.aim then i = GAME.aim(BG.state, i) or i end
   if BG.phase == "piece" then
     if has(BG.cands, i) then BG.Pick(i)
-    elseif GAME.piece(BG.state, i) then BG.Status(#BG.moves > 0 and #BG.moves[1].takes > 0 and "A piece must be taken: choose one that can." or "That one can't move. Choose a lit one.") end
-  elseif i == BG.from then BG.Unpick()
+    elseif GAME.piece(BG.state, i) then BG.Status(#BG.moves > 0 and #(BG.moves[1].takes or {}) > 0 and "A piece must be taken: choose one that can." or "That one can't move. Choose a lit one.") end
+  elseif BG.from and i == BG.from then BG.Unpick()
   elseif has(BG.cands, i) then BG.Go(i)
-  else
-    local froms = {}
-    for _, m in ipairs(BG.moves) do froms[m.from] = true end
-    if froms[i] then BG.Pick(i) end
+  elseif BG.from then
+    for _, m in ipairs(BG.moves) do if m.from == i then return BG.Pick(i) end end
   end
 end
 
--- ---- one press: a highlight steps through what can be chosen; a press takes the one it is on
-function BG.Lit()
-  if not BG.step then return nil end
-  if BG.phase == "to" and BG.step.at > #BG.cands then return BG.from end   -- (last in the round: put it back)
-  return BG.cands[BG.step.at]
+-- ---- one press: a highlight steps through what can be chosen; a press takes the one it is on. With many to choose
+-- from it steps through the rows that hold one first, and then along the row chosen.
+local function rows()
+  if #BG.cands <= BG.ROWS_OVER then return nil end
+  local list, seen = {}, {}
+  for _, i in ipairs(BG.cands) do local r = row(i) if not seen[r] then seen[r] = true; list[#list + 1] = r end end
+  table.sort(list)
+  return list
 end
-function BG.Round() return #BG.cands + (BG.phase == "to" and 1 or 0) end
+local function along()                                   -- the choices being stepped through one at a time
+  if not (BG.step and BG.step.row) then return BG.cands end
+  local list = {}
+  for _, i in ipairs(BG.cands) do if row(i) == BG.step.row then list[#list + 1] = i end end
+  return list
+end
+function BG.Lit()                                        -- the tiles lit now, as a set
+  local lit, st = {}, BG.step
+  if not st then return lit end
+  local rs = rows()
+  if rs and not st.row then
+    for _, i in ipairs(BG.cands) do if row(i) == rs[st.at] then lit[i] = true end end
+    return lit
+  end
+  local list = along()
+  local i = list[st.at] or BG.from                       -- (last in the round, with a piece in hand: put it back)
+  if i then lit[i] = true end
+  return lit
+end
+function BG.Round()
+  local rs = rows()
+  if rs and not BG.step.row then return #rs end
+  return #along() + ((BG.phase == "to" and BG.from) and 1 or 0)
+end
+local function stepping(rowpick)
+  BG.step = { at = 1, left = BG.STEP, laps = 0, row = rowpick }
+  BG.Draw()
+  BG.Clock()
+end
 function BG.Press()
   if BG.phase == "over" then return BG.New() end
   if not BG.mine then return end
-  if not BG.step then                                    -- at rest: start stepping
-    BG.step = { at = 1, left = BG.STEP, laps = 0 }
-    BG.Draw()
-    BG.Clock()
-    return
+  local st = BG.step
+  if not st then return stepping() end                   -- at rest: start stepping
+  local rs = rows()
+  if rs and not st.row then                              -- a row chosen: now along it (or its only one, straight off)
+    st = { row = rs[st.at], at = 1 }
+    BG.step = st
+    if #along() > 1 then return stepping(st.row) end
   end
-  local lit = BG.Lit()
+  local i = along()[st.at] or BG.from
   BG.step = nil
   if BG.phase == "piece" then
-    BG.Pick(lit)
+    BG.Pick(i)
     if #BG.cands == 1 then return BG.Go(BG.cands[1]) end   -- (only one place it can go: no need to ask)
-    BG.step = { at = 1, left = BG.STEP, laps = 0 }
-    BG.Draw()
-    BG.Clock()
-  elseif lit == BG.from then BG.Unpick()
-  else BG.Go(lit) end
+    stepping()
+  elseif BG.from and i == BG.from then BG.Unpick()
+  else BG.Go(i) end
 end
 
 -- ---- the clock: ten times a second while a highlight is moving or the tablet is thinking
@@ -162,7 +242,7 @@ function BG.Tick()
     if BG.think <= 0 then
       BG.think = nil
       BG.Clock()
-      local m = BG.Best(BG.state, BG.level)
+      local m = BG.Best(BG.state, BG.level or GAME.level or 2)
       if m then BG.Play(m) end
     end
     return
@@ -174,11 +254,14 @@ function BG.Tick()
   st.left, st.at = BG.STEP, st.at + 1
   if st.at > BG.Round() then
     st.at, st.laps = 1, st.laps + 1
-    if st.laps >= BG.LAPS then                           -- nobody pressed: back to rest
-      BG.step = nil
-      BG.Draw()
-      BG.Clock()
-      return
+    if st.laps >= BG.LAPS then
+      if st.row then return stepping()                   -- nobody pressed along the row: back to the rows
+      else                                               -- nobody pressed: back to rest
+        BG.step = nil
+        BG.Draw()
+        BG.Clock()
+        return
+      end
     end
   end
   BG.Draw()
@@ -187,7 +270,11 @@ end
 -- ---- the tablet's own play: any game that can say how good a board is (GAME.score) can be played against
 local function search(s, depth, a, b, me)
   local moves = GAME.moves(s)
-  if #moves == 0 then return s.turn == me and -100000 - depth or 100000 + depth end
+  local over = GAME.over(s, moves)
+  if over then
+    if (over.winner or 0) == 0 then return 0 end
+    return over.winner == me and 100000 + depth or -100000 - depth   -- (sooner wins and later losses are better)
+  end
   if depth == 0 then return GAME.score(s, me) end
   if s.turn == me then
     local best = -1e9
@@ -216,24 +303,56 @@ function BG.Best(s, level)
   return pick[math.random(#pick)]
 end
 
--- ---- the buttons under the board
+-- ---- the buttons, and which game
 function BG.Labels()
-  set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here")
+  set("btnGame", "Content", GAME.name .. "   ›")
+  if GAME.alone then set("btnMode", "Content", BG.mode == "tablet" and "Players: one" or "Players: two")
+  else set("btnMode", "Content", BG.mode == "tablet" and "Against: the tablet" or "Against: a friend here") end
   set("btnScan", "Content", BG.scan and "One press: on" or "One press: off")
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
+  set("btnSize", "IsVisible", GAME.sizes and "true" or "false")
+  if GAME.sizes then
+    local n = tonumber(kept("size." .. GAME.id, "")) or GAME.sizes[2] or GAME.sizes[1]
+    set("btnSize", "Content", n .. " by " .. n)
+  end
+end
+function BG.Size()                                       -- the next size, and a new game at it
+  if not GAME.sizes then return end
+  local n, at = tonumber(kept("size." .. GAME.id, "")) or GAME.sizes[2] or GAME.sizes[1], 1
+  for k, v in ipairs(GAME.sizes) do if v == n then at = k end end
+  keep("size." .. GAME.id, tostring(GAME.sizes[at % #GAME.sizes + 1]))
+  BG.Labels()
+  BG.New()
+end
+function BG.Use(id)                                      -- this game: where it was left, or a new one
+  GAME = GAMES[1]
+  for _, g in ipairs(GAMES) do if g.id == id then GAME = g end end
+  keep("game", GAME.id)
+  BG.COL = {}
+  for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
+  BG.step, BG.think, BG.laid = nil, nil, nil
+  BG.Labels()
+  local saved = json.decode(kept("state." .. GAME.id, "")) or {}
+  local s = saved.s
+  local fits = type(s) == "table" and type(s.b) == "table"
+  if fits then local c, r = 8, 8 if GAME.size then c, r = GAME.size(s) end fits = #s.b == c * r end
+  if fits then
+    BG.state, BG.shown = s, {}
+    BG.Turn()
+  else
+    BG.New()
+  end
+end
+function BG.Next()                                       -- the next game on the list
+  local at = 1
+  for k, g in ipairs(GAMES) do if g.id == GAME.id then at = k end end
+  BG.Use(GAMES[at % #GAMES + 1].id)                        -- (which says its name, if it starts a new game)
 end
 function BG.Open()
   BG.mode = kept("mode", "tablet")
   BG.scan = kept("scan", "on") == "on"
   BG.voice = kept("voice", "on") == "on"
-  BG.level = tonumber(kept("level", "2")) or 2
+  BG.level = tonumber(kept("level", ""))
   math.randomseed(os.time())
-  BG.Labels()
-  local saved = json.decode(kept("state", "")) or {}
-  if saved.game == GAME.id and type(saved.s) == "table" and type(saved.s.b) == "table" and #saved.s.b == 64 then
-    BG.state, BG.shown = saved.s, {}
-    BG.Turn()
-  else
-    BG.New()
-  end
+  BG.Use(kept("game", GAMES[1].id))
 end

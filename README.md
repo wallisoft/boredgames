@@ -3,7 +3,13 @@
 Board games, card games and quizzes for people who can press one switch, make a sound, or point with their head.
 Play alone, with someone in the next room, or with a lounge watching on the telly. Free, and nothing has a timer.
 
-**Status: the plan.** Nothing is built yet. The site is https://boredgames.vml.onl
+**Status: early, and playable.** Three games on one engine: Draughts and Four in a Row (against the tablet, or a friend
+at the same tablet) and Pairs (two by two up to eight by eight; one player or two). Each by a touch, or by one press as
+a highlight steps through what can be done; with many choices it steps by row first. Try it in a browser:
+https://boredgames.vml.onl/play/ . Not yet: two tablets sharing a game, the quiz, cards. The site is https://boredgames.vml.onl
+
+    python3 tools/make.py                 writes BoredGames.vml from src/engine.lua and a rules file per game
+    lua tests/rules.lua .                 the rules of each game, and the tablet's play, on their own
 
 ## The idea
 

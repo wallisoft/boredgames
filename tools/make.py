@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Write BoredGames.vml from its parts: the sixty-four tiles (drawn here, not by hand), the engine (src/engine.lua)
-and the game (src/draughts.lua). The parts are plain Lua files so that the rules can be tested on their own
+and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts are plain Lua files so that the rules can be tested on their own
 (tests/rules.lua). Run it after changing either:   python3 tools/make.py"""
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.1"
+VERSION = "0.2"
+GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
 
@@ -18,8 +19,8 @@ def script(name, body):
 
 
 parts = [f"""# BoredGames: board games played with one press, a touch, or a key. This file is written by tools/make.py from
-# src/engine.lua (the board, the choosing, the tablet's own play) and src/draughts.lua (one game's rules): change
-# those, not this.
+# src/engine.lua (the board, the choosing, the tablet's own play) and a file of rules for each game (src/draughts.lua,
+# four.lua, pairs.lua): change those, not this.
 
 @Window BoredGames
 Title=BoredGames
@@ -34,8 +35,10 @@ OnKeyDown=Key
 Parent=BoredGames
 Background=#1C1917
 """,
-         ctl("TextBlock", "lblTitle", Canvas_Left=10, Canvas_Top=10, Width=340, Height=34, FontSize=22, FontWeight="Bold",
-             Foreground="#99F6E4", Text="Draughts")]
+         ctl("Button", "btnGame", Canvas_Left=5, Canvas_Top=6, Width=232, Height=40, FontSize=20, FontWeight="Bold", CornerRadius=10,
+             Background="#292524", Foreground="#99F6E4", Content="Draughts   ›", ToolTip="Another game", OnClick="Game"),
+         ctl("Button", "btnSize", Canvas_Left=243, Canvas_Top=6, Width=112, Height=40, FontSize=15, CornerRadius=10,
+             Background="#292524", Foreground="#E7E5E4", Content="4 by 4", IsVisible="false", ToolTip="Bigger or smaller", OnClick="Size")]
 for i in range(64):
     r, c = divmod(i, 8)
     parts.append(ctl("Button", f"q{i + 1}", Canvas_Left=LEFT + c * (TILE + GAP), Canvas_Top=TOP + r * (TILE + GAP), Width=TILE, Height=TILE,
@@ -57,20 +60,22 @@ parts += [
         Text=f"BoredGames {VERSION}  ·  made with Visualised"),
     ctl("Timer", "tmr", Interval=100, IsEnabled="false", OnTick="Tick"),
 ]
-game = (HERE / "src/draughts.lua").read_text(encoding="utf-8")
+games = "\n".join(f"GAMES[#GAMES + 1] = (function()\n{(HERE / 'src' / (g + '.lua')).read_text(encoding='utf-8')}\nend)()" for g in GAMES)
 engine = (HERE / "src/engine.lua").read_text(encoding="utf-8")
 parts += [
-    script("Start", f"-- the game: its rules, and nothing else\nGAME = (function()\n{game}\nend)()\n\n{engine}\nBG.Open()"),
+    script("Start", f"-- the games: each its rules, and nothing else\nGAMES = {{}}\n{games}\n\n{engine}\nBG.Open()"),
     script("Tile", """-- a tile touched: with one press on, any touch is the press; otherwise it is that tile
 local i = tonumber(((Vml("GetSetting", "event_control") or ""):match("^q(%d+)$")) or "")
 if BG.scan then BG.Press() elseif i then BG.Touch(i) end"""),
     script("Press", "BG.Press()"),
     script("Tick", "BG.Tick()"),
     script("New", "BG.New()"),
+    script("Game", "BG.Next()"),
+    script("Size", "BG.Size()"),
     script("Mode", """BG.mode = BG.mode == "tablet" and "friend" or "tablet"
 Vml("SetSetting", "bg.mode", BG.mode)
 BG.Labels()
-BG.Turn()"""),
+if GAME.alone then BG.New() else BG.Turn() end           -- (one player or two is part of the game itself: a new one)"""),
     script("Scan", """BG.scan = not BG.scan
 Vml("SetSetting", "bg.scan", BG.scan and "on" or "off")
 BG.Labels()
