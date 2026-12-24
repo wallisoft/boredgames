@@ -3,7 +3,8 @@ const named = n => document.getElementById(n) || document.querySelector('[data-n
 const q = i => named("q" + i);
 const on = e => e && getComputedStyle(e).display != "none" && getComputedStyle(e).visibility != "hidden" && e.getBoundingClientRect().width > 0;
 const tiles = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i))) n++; return n; };
-const filled = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i)) && q(i).textContent.trim()) n++; return n; };
+const disc = e => /rgb\((239, 68, 68|250, 204, 21)\)/.test(getComputedStyle(e).backgroundColor);
+const filled = () => { let n = 0; for (let i = 1; i <= 64; i++) if (on(q(i)) && (q(i).textContent.trim() || disc(q(i)))) n++; return n; };
 const bar = () => named("btnPress").textContent.trim();
 const game = () => named("btnGame").textContent.trim();
 const box = i => { const r = q(i).getBoundingClientRect(); return Math.round(r.width) + "px tile, " + getComputedStyle(q(i)).fontSize + " picture"; };
@@ -17,7 +18,7 @@ const steps = [
   () => tap("One press: on"), null,
   () => { t0 = Date.now(); q(4).click(); },                 // the top of the middle column: the counter falls to the bottom
   waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply,
-  () => note("my counter at the bottom of column 4: " + (q(39).textContent.trim() ? "yes" : "NO") + "; the tablet answered: " + (took ? "yes, within " + took + " ms (0.7 s of that is a pause)" : "NOT YET") + " || " + bar()),
+  () => note("my counter at the bottom of column 4: " + (getComputedStyle(q(39)).backgroundColor == "rgb(239, 68, 68)" ? "yes" : "NO") + "; the tablet answered: " + (took ? "yes, within " + took + " ms (0.7 s of that is a pause)" : "NOT YET") + " || " + bar()),
   () => tap("One press: off"), null,
   () => named("btnPress").click(), null, () => note("one press, stepping: " + litCount() + " tile lit"),
   () => named("btnPress").click(), null, null, null, null, null, null, null, null, null,

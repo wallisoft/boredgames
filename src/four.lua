@@ -1,10 +1,12 @@
 -- Four in a Row, as a game file: seven columns, six rows; a counter dropped in a column falls to the lowest empty
 -- place, and four of one colour in a line (across, down or slanting) wins. Tiles are numbered 1 to 42, left to right
 -- and top to bottom. A move is { to = the tile the counter lands on }.
-local F = { id = "four", name = "Four in a Row", players = { "Red", "Yellow" }, sweep = "columns", level = 5, scale = 0.95,     -- (scale: a counter fills its hole)
-           
+local F = { id = "four", name = "Four in a Row", players = { "Red", "Yellow" }, sweep = "columns", level = 5,
+            round = true,                                  -- (every tile a round hole; a counter is the hole filled with its colour,
+                                                           --  so it sits dead centre whatever the tablet's letters look like)
+
             words = { to = "a column" },
-            look = { dark = "#1D4ED8", light = "#1D4ED8", to = "#60A5FA", last = "#1E3A8A", marks = { "#EF4444", "#FACC15" } } }
+            look = { dark = "#1E3A8A", light = "#1E3A8A", to = "#3B82F6", last = "#1E3A8A", marks = { "#EF4444", "#FACC15" } } }
 local C, R = 7, 6
 local function at(r, c) return (r >= 1 and r <= R and c >= 1 and c <= C) and ((r - 1) * C + c) or nil end
 local function rc(i) return math.floor((i - 1) / C) + 1, (i - 1) % C + 1 end
@@ -80,10 +82,10 @@ function F.score(s, me)
   end
   return v
 end
-function F.piece(s, i)
+function F.piece() return nil end                        -- (nothing written on a tile: its colour says it all)
+function F.tile(s, i)
   local p = s.b[i]
-  if p == 0 then return nil end
-  return "●", p
+  if p ~= 0 then return F.look.marks[p] end
 end
 function F.dark() return true end
 function F.aim(s, i)                                     -- a touch anywhere in a column means that column

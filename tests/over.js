@@ -2,8 +2,9 @@
 const named = n => document.getElementById(n) || document.querySelector('[data-name="' + n + '"]') || document.querySelector('[name="' + n + '"]');
 const q = i => named("q" + i);
 const on = e => e && getComputedStyle(e).display != "none" && e.getBoundingClientRect().width > 0;
-const filled = () => { let n = 0; for (let i = 1; i <= 42; i++) if (on(q(i)) && q(i).textContent.trim()) n++; return n; };
-const green = () => { let n = 0; for (let i = 1; i <= 42; i++) if (on(q(i)) && getComputedStyle(q(i)).backgroundColor == "rgb(34, 197, 94)") n++; return n; };
+const disc = e => /rgb\((239, 68, 68|250, 204, 21)\)/.test(getComputedStyle(e).backgroundColor);
+const filled = () => { let n = 0; for (let i = 1; i <= 42; i++) if (on(q(i)) && disc(q(i))) n++; return n; };
+const green = () => { let n = 0; for (let i = 1; i <= 42; i++) if (on(q(i)) && parseInt(getComputedStyle(q(i)).borderTopWidth) >= 3 && disc(q(i))) n++; return n; };
 const bar = () => named("btnPress").textContent.trim();
 const log = () => named("lblLog").textContent.trim();
 let col = 0, done = false, cnt = 0;
@@ -14,7 +15,7 @@ const steps = [
 ];
 for (let k = 0; k < 44; k++) steps.push(play);
 steps.push(
-  () => note("ended: " + bar() + " || counters " + cnt + ", tiles lit green " + green()),
+  () => note("ended: " + bar() + " || counters " + cnt + ", counters ringed " + green() + ", round: " + getComputedStyle(q(1)).borderTopLeftRadius),
   () => note("log: " + log()),
   () => q(10).click(), null, () => note("a touch on the board after the end: counters " + filled() + " (unchanged is right)"),
   () => named("btnPress").click(), null, () => note("the bar, more than three seconds after the end: counters " + filled()),

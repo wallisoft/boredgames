@@ -19,7 +19,7 @@ BG.ROWS_OVER = 8                                         -- more choices than th
 BG.BOARD = { left = 5, top = 52, side = 350, gap = 2 }   -- where the tiles go (make.py draws the same square)
 BG.COL0 = { light = "#D6D3D1", dark = "#57534E", lit = "#FBBF24", chosen = "#22C55E", can = "#0F766E", to = "#14B8A6", last = "#78716C",
             marks = { "#FAFAF9", "#1C1917" } }           -- (marks: player 1's pieces and player 2's)
-BG.COL, BG.shown, BG.cols, BG.rows, BG.n = BG.COL0, {}, 8, 8, 64
+BG.COL, BG.shown, BG.ringed, BG.tile, BG.cols, BG.rows, BG.n = BG.COL0, {}, {}, 42, 8, 8, 64
 
 function BG.Status(text) set("btnPress", "Content", text) end   -- (the bar under the board: what to do, and the press itself)
 function BG.Say(text) if BG.voice and text and text ~= "" then Vml("Speak", text) end end
@@ -31,9 +31,10 @@ function BG.Layout()
   local c, r = 8, 8
   if GAME.size then c, r = GAME.size(BG.state) end
   if c == BG.cols and r == BG.rows and BG.laid == GAME.id then return end
-  BG.cols, BG.rows, BG.n, BG.laid, BG.shown = c, r, c * r, GAME.id, {}
+  BG.cols, BG.rows, BG.n, BG.laid, BG.shown, BG.ringed = c, r, c * r, GAME.id, {}, {}
   local B = BG.BOARD
   local t = math.floor((B.side + B.gap) / math.max(c, r)) - B.gap
+  BG.tile = t
   local x0 = B.left + math.floor((B.side - (c * (t + B.gap) - B.gap)) / 2)
   local y0 = B.top + math.floor((B.side - (r * (t + B.gap) - B.gap)) / 2)
   for i = 1, 64 do
@@ -45,6 +46,8 @@ function BG.Layout()
       set(q, "Width", tostring(t))
       set(q, "Height", tostring(t))
       set(q, "FontSize", tostring(math.floor(t * (GAME.scale or 0.6))))
+      set(q, "CornerRadius", tostring(GAME.round and math.floor(t / 2) or 6))   -- (round: the tile itself is the counter)
+      set(q, "BorderThickness", "0")
       set(q, "IsVisible", "true")
     else
       set(q, "IsVisible", "false")
@@ -60,11 +63,17 @@ function BG.Draw()
     local mark, whose = GAME.piece(s, i)
     local own = GAME.tile and GAME.tile(s, i)              -- (a tile the game colours itself, a card showing, keeps its colour)
     local bg = own or (GAME.dark(i) and C.dark or C.light)
-    if s.last and has(s.last, i) then bg = C.last end
+    if s.last and has(s.last, i) and not own then bg = C.last end
     if cands[i] and not own then bg = BG.phase == "piece" and C.can or C.to end
     if BG.from == i then bg = C.chosen end
     if lit[i] then bg = C.lit end
-    if BG.won and has(BG.won, i) then bg = C.chosen end     -- (the line that won it, left showing)
+    local ring = (BG.won and has(BG.won, i)) and true or false   -- (the line that won it, left showing)
+    if ring and not own then bg = C.chosen end
+    if (BG.ringed[i] or false) ~= ring then                -- a tile with a colour of its own keeps it, and gets a ring
+      BG.ringed[i] = ring
+      set("q" .. i, "BorderBrush", "#FFFFFF")
+      set("q" .. i, "BorderThickness", (ring and own) and tostring(math.max(3, math.floor(BG.tile / 9))) or "0")
+    end
     local key = (mark or "") .. (whose or 0) .. bg
     if BG.shown[i] ~= key then
       BG.shown[i] = key
@@ -113,7 +122,7 @@ function BG.Turn()
     BG.won, BG.overAt = over.line, os.time()
     BG.Draw()
     local text = over.text or ((over.winner or 0) == 0 and ("A draw: " .. over.why .. ".") or (GAME.players[over.winner] .. " wins: " .. over.why .. "."))
-    BG.Status(text .. "  Press here for a new game.")
+    BG.Status(text .. "  Again?")                         -- (short: the bar is one line)
     BG.Say(text)
     return
   end
