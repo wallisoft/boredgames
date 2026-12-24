@@ -4,7 +4,7 @@
 
 @Window BoredGames
 Title=BoredGames
-Version=0.5.0
+Version=0.5.1
 Icon=boredgames.png
 Width=360
 Height=640
@@ -896,9 +896,9 @@ OnClick=Press
 Parent=c
 Canvas.Left=5
 Canvas.Top=478
-Width=84
+Width=100
 Height=44
-FontSize=15
+FontSize=14
 CornerRadius=10
 Background=#0F766E
 Foreground=#FFFFFF
@@ -907,9 +907,9 @@ OnClick=New
 
 @Button btnOops
 Parent=c
-Canvas.Left=93
+Canvas.Left=109
 Canvas.Top=478
-Width=84
+Width=68
 Height=44
 FontSize=15
 CornerRadius=10
@@ -990,7 +990,7 @@ Width=228
 Height=18
 FontSize=11
 Foreground=#78716C
-Text=BoredGames 0.5.0  ·  made with Visualised
+Text=BoredGames 0.5.1  ·  made with Visualised
 
 @Timer tmr
 Parent=c
