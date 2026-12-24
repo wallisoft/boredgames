@@ -67,12 +67,15 @@ function BG.Draw()
     if cands[i] and not own then bg = BG.phase == "piece" and C.can or C.to end
     if BG.from == i then bg = C.chosen end
     if lit[i] then bg = C.lit end
-    local ring = (BG.won and has(BG.won, i)) and true or false   -- (the line that won it, left showing)
-    if ring and not own then bg = C.chosen end
-    if (BG.ringed[i] or false) ~= ring then                -- a tile with a colour of its own keeps it, and gets a ring
+    -- An edge round a tile: white and thick round the line that won it (a tile with a colour of its own keeps that
+    -- colour; any other turns green); thin, in the game's own colour (look.edge), round a place that can be played.
+    local won = (BG.won and has(BG.won, i)) and true or false
+    if won and not own then bg = C.chosen end
+    local ring = (won and own) and "won" or ((cands[i] and not own and C.edge and not lit[i]) and "can" or "")
+    if (BG.ringed[i] or "") ~= ring then
       BG.ringed[i] = ring
-      set("q" .. i, "BorderBrush", "#FFFFFF")
-      set("q" .. i, "BorderThickness", (ring and own) and tostring(math.max(3, math.floor(BG.tile / 9))) or "0")
+      set("q" .. i, "BorderBrush", ring == "can" and C.edge or "#FFFFFF")
+      set("q" .. i, "BorderThickness", ring == "won" and tostring(math.max(3, math.floor(BG.tile / 9))) or (ring == "can" and "2" or "0"))
     end
     local key = (mark or "") .. (whose or 0) .. bg
     if BG.shown[i] ~= key then
@@ -366,6 +369,7 @@ function BG.Use(id)                                      -- this game: where it 
   keep("game", GAME.id)
   BG.COL = {}
   for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
+  BG.COL.edge = GAME.look and GAME.look.edge              -- (only a game that asks for it)
   BG.step, BG.think, BG.laid, BG.hist, BG.won = nil, nil, nil, {}, nil
   BG.Labels()
   local saved = json.decode(kept("state." .. GAME.id, "")) or {}

@@ -15,6 +15,7 @@ const steps = [
   () => note("opens on: " + game() + ", " + tiles() + " tiles"),
   () => named("btnGame").click(), null,
   () => note("next game: " + game() + ", " + tiles() + " tiles, " + box(1) + " || " + bar()),
+  () => note("holes with an edge (the seven that can be played): " + (() => { let n = 0; for (let i = 1; i <= 42; i++) if (parseInt(getComputedStyle(q(i)).borderTopWidth) == 2) n++; return n; })()),
   () => tap("One press: on"), null,
   () => { t0 = Date.now(); q(4).click(); },                 // the top of the middle column: the counter falls to the bottom
   waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply, waitReply,
