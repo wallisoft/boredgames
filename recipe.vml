@@ -1,0 +1,9 @@
+# BoredGames: what Bob builds (see tools/bob/recipe.py in Visualised)
+
+@Recipe BoredGames
+Version=BoredGames.vml:Version
+
+@Build Android
+Machine=here
+Kind=apk
+Form=BoredGames.vml
