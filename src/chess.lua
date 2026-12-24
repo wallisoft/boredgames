@@ -196,6 +196,7 @@ function C.score(s, me)
   return v
 end
 
+function C.alert(s) if C.check(s, s.turn) then return "Check!" end end   -- (said on the bar: only moves that end the check are lit)
 function C.piece(s, i)
   local p = s.b[i]
   if p == 0 then return nil end

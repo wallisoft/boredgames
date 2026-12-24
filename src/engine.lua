@@ -106,7 +106,10 @@ local function ask()
   local you = (BG.mode == "tablet" and not GAME.alone) and " (you)" or ""
   local who = (GAME.alone and not BG.state.two) and "" or (GAME.players[BG.state.turn] .. you .. " to move. ")
   if BG.from then return BG.scan and "Press to choose where it goes." or "Touch where it goes (or the piece, to put it back)." end
-  return who .. (BG.scan and "Press to choose " or "Touch ") .. what .. "."
+  -- (a game may have something that must be said first, alert(s): in chess, that the player is in check, which is why
+  --  only some pieces can move)
+  local warn = GAME.alert and GAME.alert(BG.state)
+  return (warn and (warn .. " ") or who) .. (BG.scan and "Press to choose " or "Touch ") .. what .. "."
 end
 local function choices()                                 -- what can be chosen now: pieces that can move, or places to go
   BG.from, BG.cands, BG.step = nil, {}, nil
@@ -236,7 +239,7 @@ function BG.Touch(i)
   if GAME.aim then i = GAME.aim(BG.state, i) or i end
   if BG.phase == "piece" then
     if has(BG.cands, i) then BG.Pick(i)
-    elseif GAME.piece(BG.state, i) then BG.Status(#BG.moves > 0 and #(BG.moves[1].takes or {}) > 0 and "A piece must be taken: choose one that can." or "That one can't move. Choose a lit one.") end
+    elseif GAME.piece(BG.state, i) then BG.Status(#BG.moves > 0 and #(BG.moves[1].takes or {}) > 0 and "A piece must be taken: choose one that can." or ((GAME.alert and GAME.alert(BG.state) or "That one can't move.") .. " Choose a lit one.")) end
   elseif BG.from and i == BG.from then BG.Unpick()
   elseif has(BG.cands, i) then BG.Go(i)
   elseif BG.from then

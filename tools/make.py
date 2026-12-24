@@ -5,7 +5,7 @@ and the games (a file of rules each in src/: GAMES below). The parts are plain L
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 GAMES = ["draughts", "four", "pairs", "reversi", "noughts", "chess", "battleships", "solitaire", "slide"]
 # (src/<name>.lua each: the first is the one a new tablet opens on)
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52

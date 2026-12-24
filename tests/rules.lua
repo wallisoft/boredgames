@@ -226,6 +226,10 @@ co = C.over(fen("7k/5Q2/6K1/8/8/8/8/8 b - -"))
 check("chess: stalemate is a draw", co and co.winner == 0)
 co = C.over(fen("7k/8/6K1/8/8/8/8/5B2 b - -"))
 check("chess: a king and a bishop cannot win", co and co.winner == 0 and co.why:find("not enough"))
+local chk = fen("4k3/8/8/8/8/8/3PPP2/q3K3 w - -")          -- a queen checks along the back row: no pawn can help
+local pawns = 0
+for _, m in ipairs(C.moves(chk)) do if m.from ~= 61 then pawns = pawns + 1 end end
+check("chess: in check, only moves that end it, and the bar says so", C.alert(chk) == "Check!" and pawns == 0 and C.alert(C.start()) == nil)
 GAME = C
 mv = BG.Best(fen("4k3/8/8/3q4/8/8/8/3RK3 w - -"), 2)
 check("chess: the tablet takes a queen left hanging", mv.from == 60 and mv.to == 28)
