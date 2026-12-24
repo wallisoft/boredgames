@@ -8,7 +8,7 @@ local F = { id = "four", name = "Four in a Row", players = { "Red", "Yellow" }, 
             words = { to = "a column" },
             -- (lit: the hole the highlight is on. White here, not the engine's usual amber: amber beside yellow counters
             --  reads as one more counter. Any game can say its own; the engine's amber is what the rest get.)
-            look = { dark = "#1E3A8A", light = "#1E3A8A", to = "#3B82F6", last = "#1E3A8A", lit = "#FFFFFF", marks = { "#EF4444", "#FACC15" } } }
+            look = { dark = "#1E3A8A", light = "#1E3A8A", to = "#2847A6", last = "#1E3A8A", lit = "#FFFFFF", marks = { "#EF4444", "#FACC15" } } }
 local C, R = 7, 6
 local function at(r, c) return (r >= 1 and r <= R and c >= 1 and c <= C) and ((r - 1) * C + c) or nil end
 local function rc(i) return math.floor((i - 1) / C) + 1, (i - 1) % C + 1 end
