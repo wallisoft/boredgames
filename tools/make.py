@@ -5,7 +5,7 @@ and the games (src/draughts.lua, four.lua, pairs.lua: GAMES below). The parts ar
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 GAMES = ["draughts", "four", "pairs"]                   # src/<name>.lua each: the first is the one a new tablet opens on
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
 
