@@ -330,5 +330,25 @@ BG.Use("pairs")
 BG.Play({ to = 1 })
 BG.Oops()
 check("oops: not where something is hidden", BG.state.up[1] == 1)
+
+-- ---- Chess, as the server's chess program is asked about it
+do
+  local C = dofile(arg[1] .. "/src/chess.lua")
+  local s0 = C.start()
+  check("chess fen: the start", C.fen(s0) == "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+  local e4
+  for _, m in ipairs(C.moves(s0)) do if m.from == 53 and m.to == 37 then e4 = m end end
+  local s1 = C.play(s0, e4)
+  check("chess fen: after e4, with the square skipped", C.fen(s1) == "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1")
+  local url = C.remote(s1, { skill = 9 })
+  check("chess: the address asked", url:find("skill=9", 1, true) and url:find("fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR%20b%20KQkq%20e3%200%201", 1, true) and not url:find(" "))
+  check("chess: its own levels ask nobody", C.remote(s1, { own = 2 }) == nil)
+  local m = C.answer(s1, '{"fen":"' .. C.fen(s1) .. '","move":"e7e5","skill":9}')
+  check("chess: an answer becomes a move", m and m.from == 13 and m.to == 29)
+  local n, why = C.answer(s1, '{"fen":"' .. C.fen(s0) .. '","move":"e2e4"}')
+  check("chess: an answer about another position is set aside", n == nil and why == "other")
+  check("chess: a move that cannot be made is no answer", C.answer(s1, '{"fen":"' .. C.fen(s1) .. '","move":"e7e2"}') == nil)
+  check("chess: busy is no answer", C.answer(s1, '{"error":"busy"}') == nil)
+end
 print(ok .. " passed, " .. bad .. " failed")
 os.exit(bad == 0 and 0 or 1)

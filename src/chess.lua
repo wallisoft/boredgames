@@ -204,6 +204,45 @@ function C.piece(s, i)
 end
 function C.dark(i) local r, c = rc(i) return (r + c) % 2 == 1 end
 
+-- ---- how strong the tablet plays. The first two are its own play, here on the tablet (own: how far it looks ahead).
+-- The rest ask Stockfish, a chess program on our server, for the move (skill: its own scale, 0 to 20): that needs the
+-- internet, and when there is none, or the server is busy, the tablet simply plays its own move instead.
+C.levels = { { name = "Gentle", own = 1 }, { name = "Steady", own = 2 }, { name = "Club", skill = 2 },
+             { name = "Strong", skill = 9 }, { name = "Master", skill = 20 } }
+local ENGINE = "https://api.tiny-web.uk/stockfish.php"
+local FEN = { "P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k" }
+-- The position as chess programs write it (FEN). The move number is not kept, and nothing here needs it: 1.
+function C.fen(s)
+  local rows = {}
+  for r = 1, 8 do
+    local row, gap = "", 0
+    for c = 1, 8 do
+      local p = s.b[(r - 1) * 8 + c]
+      if p == 0 then gap = gap + 1
+      else row = row .. (gap > 0 and gap or "") .. FEN[p]; gap = 0 end
+    end
+    rows[r] = row .. (gap > 0 and gap or "")
+  end
+  local ep = "-"
+  if (s.ep or 0) ~= 0 then local r, c = rc(s.ep) ep = string.char(96 + c) .. (9 - r) end
+  return table.concat(rows, "/") .. " " .. (s.turn == 1 and "w" or "b") .. " " .. (s.cr ~= "" and s.cr or "-") .. " " .. ep .. " " .. (s.half or 0) .. " 1"
+end
+function C.remote(s, level)                              -- where to ask for a move at this level (nil: play its own)
+  if not (level and level.skill) then return nil end
+  return ENGINE .. "?skill=" .. level.skill .. "&fen=" .. C.fen(s):gsub("[^%w/-]", function(ch) return string.format("%%%02X", ch:byte()) end)
+end
+-- What came back, as one of this position's moves. nil, "other": an answer about some other position (a game since
+-- taken back or started again): to be ignored. nil alone: no use (no connection, busy, or not a move here).
+function C.answer(s, text)
+  text = tostring(text or "")
+  local fen, mv = text:match('"fen"%s*:%s*"([^"]*)"'), text:match('"move"%s*:%s*"(%l%d%l%d)')
+  if fen and fen ~= C.fen(s) then return nil, "other" end
+  if not mv then return nil end
+  local function idx(file, rank) return (8 - tonumber(rank)) * 8 + (file:byte() - 96) end
+  local from, to = idx(mv:sub(1, 1), mv:sub(2, 2)), idx(mv:sub(3, 3), mv:sub(4, 4))
+  for _, m in ipairs(C.moves(s)) do if m.from == from and m.to == to then return m end end
+end
+
 local function sq(i) local r, c = rc(i) return string.char(96 + c) .. (9 - r) end     -- (e4: as chess is written)
 -- A move, for the list of moves: Ng1-f3, e4xd5, O-O.
 function C.note(s, m)

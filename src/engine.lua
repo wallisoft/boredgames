@@ -171,7 +171,7 @@ end
 function BG.New()
   if BG.hist and #BG.hist > 0 then keep("last." .. GAME.id, table.concat(BG.hist, " ")) end   -- (the game just ended can still be read)
   BG.state = GAME.start({ size = tonumber(kept("size." .. GAME.id, "")), two = BG.mode == "friend" })
-  BG.shown, BG.hist, BG.past = {}, {}, {}
+  BG.shown, BG.hist, BG.past, BG.wait, BG.think = {}, {}, {}, nil, nil
   BG.Turn()
   BG.Say("New game of " .. GAME.name .. ".")
 end
@@ -189,7 +189,7 @@ function BG.Oops()
   repeat was = table.remove(BG.past)
   until #BG.past == 0 or GAME.alone or BG.mode ~= "tablet" or was.s.turn ~= 2
   while #BG.hist > was.n do table.remove(BG.hist) end
-  BG.state, BG.step, BG.think, BG.from = was.s, nil, nil, nil
+  BG.state, BG.step, BG.think, BG.from, BG.wait = was.s, nil, nil, nil, nil
   BG.Clock()
   BG.Turn()
   BG.Say("Taken back.")
@@ -310,16 +310,48 @@ function BG.Press()
 end
 
 -- ---- the clock: ten times a second while a highlight is moving or the tablet is thinking
-function BG.Clock() set("tmr", "IsEnabled", (BG.step or BG.think) and "true" or "false") end
+function BG.Clock() set("tmr", "IsEnabled", (BG.step or BG.think or BG.wait) and "true" or "false") end
+-- The level the tablet plays at, in a game that has levels (its second, unless another has been chosen).
+function BG.Lv()
+  if not GAME.levels then return nil end
+  return GAME.levels[tonumber(kept("level." .. GAME.id, "")) or 2] or GAME.levels[2] or GAME.levels[1]
+end
+-- The stronger player's answer has come (or has not): its move, or failing that the tablet's own, so a game never
+-- stops for want of a connection.
+function BG.Remote(answer, problem)
+  if not BG.wait then return end                         -- (nobody is waiting: taken back, or a new game)
+  local m, why = nil, nil
+  if (problem or "") == "" then m, why = GAME.answer(BG.state, answer) end
+  if why == "other" then return end                      -- (about a position since left: the right answer is still coming)
+  BG.wait = nil
+  BG.Clock()
+  BG.fell = not m                                        -- (no answer: the tablet's own move, and the level button says so)
+  if not m then m = BG.Best(BG.state, GAME.level or 2) end
+  BG.Labels()
+  if m then BG.Play(m) end
+end
 function BG.Tick()
   if BG.think then
     BG.think = BG.think - 100
     if BG.think <= 0 then
       BG.think = nil
       BG.Clock()
-      local m = BG.Best(BG.state, BG.level or GAME.level or 2)
-      if m then BG.Play(m) end
+      local lv = BG.Lv()
+      local url = lv and GAME.remote and GAME.remote(BG.state, lv)
+      if url then                                          -- a stronger player than the tablet: asked for its move,
+        BG.wait = 80                                       -- and waited for up to eight seconds
+        BG.Clock()
+        Vml("Fetch", url, "", "Remote")
+      else
+        local m = BG.Best(BG.state, (lv and lv.own) or BG.level or GAME.level or 2)
+        if m then BG.Play(m) end
+      end
     end
+    return
+  end
+  if BG.wait then
+    BG.wait = BG.wait - 1
+    if BG.wait <= 0 then BG.Remote("", "no answer in time") end
     return
   end
   local st = BG.step
@@ -390,13 +422,23 @@ function BG.Labels()
   set("btnVoice", "Content", BG.voice and "Say moves: on" or "Say moves: off")
   set("btnLog", "Content", BG.showlog and "List moves: on" or "List moves: off")
   set("btnLog", "IsVisible", GAME.note and "true" or "false")
-  set("btnSize", "IsVisible", GAME.sizes and "true" or "false")
+  set("btnSize", "IsVisible", (GAME.sizes or GAME.levels) and "true" or "false")
+  if GAME.levels then set("btnSize", "Content", BG.Lv().name .. ((BG.fell and BG.Lv().skill) and ": offline" or "")) end
   if GAME.sizes then
     local n = tonumber(kept("size." .. GAME.id, "")) or GAME.sizes[2] or GAME.sizes[1]
     set("btnSize", "Content", n .. " by " .. n)
   end
 end
-function BG.Size()                                       -- the next size, and a new game at it
+function BG.Size()                                       -- the next size, and a new game at it; or the next level
+  if GAME.levels then                                    -- (a level changes how the tablet plays from its next move on)
+    local at = 1
+    for k, v in ipairs(GAME.levels) do if v == BG.Lv() then at = k end end
+    keep("level." .. GAME.id, tostring(at % #GAME.levels + 1))
+    BG.fell = nil
+    BG.Labels()
+    BG.Say(BG.Lv().name)
+    return
+  end
   if not GAME.sizes then return end
   local n, at = tonumber(kept("size." .. GAME.id, "")) or GAME.sizes[2] or GAME.sizes[1], 1
   for k, v in ipairs(GAME.sizes) do if v == n then at = k end end
@@ -411,7 +453,7 @@ function BG.Use(id)                                      -- this game: where it 
   BG.COL = {}
   for k, v in pairs(BG.COL0) do BG.COL[k] = (GAME.look and GAME.look[k]) or v end
   BG.COL.edge = GAME.look and GAME.look.edge              -- (only a game that asks for it)
-  BG.step, BG.think, BG.laid, BG.hist, BG.won, BG.barcol, BG.past = nil, nil, nil, {}, nil, nil, {}
+  BG.step, BG.think, BG.wait, BG.laid, BG.hist, BG.won, BG.barcol, BG.past = nil, nil, nil, nil, {}, nil, nil, {}
   BG.Labels()
   local saved = json.decode(kept("state." .. GAME.id, "")) or {}
   local s = saved.s

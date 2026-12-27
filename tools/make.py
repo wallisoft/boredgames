@@ -5,7 +5,7 @@ and the games (a file of rules each in src/: GAMES below). The parts are plain L
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-VERSION = "0.5.2"
+VERSION = "0.6.0"
 GAMES = ["draughts", "four", "pairs", "reversi", "noughts", "chess", "battleships", "solitaire", "slide"]
 # (src/<name>.lua each: the first is the one a new tablet opens on)
 TILE, GAP, LEFT, TOP = 42, 2, 5, 52
@@ -85,6 +85,7 @@ Vml("SetSetting", "bg.log", BG.showlog and "on" or "off")
 BG.Labels()
 BG.Log()"""),
     script("Size", "BG.Size()"),
+    script("Remote", "BG.Remote(args[1], args[2])"),        # (the answer to a move asked of the server: Fetch runs this)
     script("Mode", """BG.mode = BG.mode == "tablet" and "friend" or "tablet"
 Vml("SetSetting", "bg.mode", BG.mode)
 BG.Labels()
