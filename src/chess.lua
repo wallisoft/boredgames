@@ -209,7 +209,7 @@ function C.dark(i) local r, c = rc(i) return (r + c) % 2 == 1 end
 -- internet, and when there is none, or the server is busy, the tablet simply plays its own move instead.
 C.levels = { { name = "Gentle", own = 1 }, { name = "Steady", own = 2 }, { name = "Club", skill = 2 },
              { name = "Strong", skill = 9 }, { name = "Master", skill = 20 } }
-local ENGINE = "https://api.tiny-web.uk/stockfish.php"
+local ENGINE = "https://stockfish.eur.im/move"         -- (a free service of ours: see that address for what it is)
 local FEN = { "P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k" }
 -- The position as chess programs write it (FEN). The move number is not kept, and nothing here needs it: 1.
 function C.fen(s)

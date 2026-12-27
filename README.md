@@ -16,7 +16,7 @@ https://boredgames.vml.onl/play/ . Not yet: two tablets sharing a game, the quiz
 
 Chess has five levels (the button beside its name). Gentle and Steady are the tablet's own play, and need nothing.
 Club, Strong and Master ask Stockfish, a chess program on our server, for each move
-(`server/stockfish.php`: a copy of what runs at api.tiny-web.uk, with its limits written at the top). With no internet,
+(`server/stockfish.php`: a copy of what runs at https://stockfish.eur.im, which is open to anyone: its limits are written at the top). With no internet,
 or the server busy, the tablet plays its own move instead and the button says "offline": a game never stops for it.
 Stockfish is its own program under its own licence (GPLv3), started and asked by that page; none of it is in this app.
 
